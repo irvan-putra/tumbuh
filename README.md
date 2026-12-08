@@ -21,6 +21,10 @@ Android qualification, emulator and signed-release workflows are at the reposito
 
 Historical downloads remain available in the source repository while the matching releases are preserved here. No repositories or release assets are deleted.
 
+## Roadmap (not built)
+
+- **Quick-shortcut pill for the Android app (idea).** While the app is running, a status-bar pill (an Android 16 Live Update, degrading to a normal notification below Android 16) as a quick shortcut back into it - handy for demos and follow-through nags - with a setting to turn it off. From the [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/) note. Nothing built.
+
 ---
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
