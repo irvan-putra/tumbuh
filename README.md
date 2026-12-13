@@ -23,7 +23,7 @@ Historical downloads remain available in the source repository while the matchin
 
 ## Roadmap (not built)
 
-- **Quick-shortcut pill for the Android app (idea).** While the app is running, a status-bar pill (an Android 16 Live Update, degrading to a normal notification below Android 16) as a quick shortcut back into it - handy for demos and follow-through nags - with a setting to turn it off. From the [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/) note. Nothing built.
+- **Quick-shortcut pill for the Android app (idea).** While the app is running, a status-bar pill (an Android 16 Live Update, degrading to a normal notification below Android 16) as a quick shortcut back into it - handy for demos and follow-through nags - with a setting to turn it off. From the [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/) note. Nothing built. Tracked as issue #1.
 
 ---
 
