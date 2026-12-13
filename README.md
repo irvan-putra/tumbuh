@@ -2,6 +2,8 @@
 
 Public proposals and hypothetical economics. No model has been selected; no workshop is on sale; no signup, payment, customer-data collection, domain purchase or availability claim.
 
+The roadmap is the [Roadmap (not built)](#roadmap-not-built): one line per item, each pointing at its issue.
+
 Open `index.html`, `economics/index.html` or `workshop-proposal/index.html` via any static HTTP server. The pages use local HTML/CSS/SVG only, no build step, tracking or network calls except when following cited external links.
 
 ## Contents
