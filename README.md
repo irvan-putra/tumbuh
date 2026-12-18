@@ -2,15 +2,16 @@
 
 Public proposals and hypothetical economics. No model has been selected; no workshop is on sale; no signup, payment, customer-data collection, domain purchase or availability claim.
 
-Open `index.html`, `economics/index.html` or `workshop-proposal/index.html` via any static HTTP server. The pages use local HTML/CSS/SVG only, no build step, tracking or network calls except when following cited external links.
+Open `index.html`, `economics/index.html`, `workshop-proposal/index.html` or `first-page-draft/index.html` via any static HTTP server. The pages use local HTML/CSS/SVG only, no build step, tracking or network calls except when following cited external links.
 
 The roadmap is the [Roadmap (not built)](#roadmap-not-built): one line per item, each pointing at its issue.
 
 ## Contents
 - `economics/`: seven models, historical estimates, both scenario charts, assumptions/rounding note, CSV and plain-text copy. Inputs dated 24 Oct 2026, not current quotes.
 - `workshop-proposal/`: generic landing-copy proposal, disabled enrollment controls and explicit pilot-loss note.
+- `first-page-draft/`: the original 24 Oct 2026 prototype of that landing page, moved here from Kaji and kept as written. Archived concept, not an active offer; controls disabled, nothing collected.
 
-This repository contains the public proposal site and the Android app. A disabled workshop concept is also preserved in Kaji. Personal biography and identifying context are excluded. No license or trademark rights are asserted by this publication.
+This repository contains the public proposal site and the Android app. The archived workshop draft that used to sit in Kaji is here now, at `first-page-draft/`. Personal biography and identifying context are excluded. No license or trademark rights are asserted by this publication.
 
 
 ## Android app
