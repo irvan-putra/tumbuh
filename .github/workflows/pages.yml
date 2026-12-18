@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html style.css .nojekyll _site/
-          cp -R economics workshop-proposal first-page-draft _site/
+          cp -R economics workshop-proposal _site/
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
