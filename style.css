@@ -7,3 +7,7 @@
 
 .draft-line{font-size:14px;line-height:1.5;opacity:.8;border-left:2px solid #c9c3b6;padding-left:10px;margin:14px 0;max-width:70ch}
 .draft-tag{font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:11px;margin-right:6px}
+
+.android-release{display:block;position:relative;z-index:7;margin:12px 0;padding:10px 12px;border:1px solid #8886;border-radius:8px;font:14px/1.45 system-ui,sans-serif;background:Canvas;color:CanvasText;overflow-wrap:anywhere}
+.android-release a{color:LinkText}
+.android-release small{display:block;margin-top:4px;font-size:12px}
