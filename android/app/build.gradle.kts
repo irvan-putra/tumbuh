@@ -49,7 +49,23 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // Use Google's Maven Central mirror for runtime framework jars, and allow
+                // offline tests to use a bundle generated from artifacts already resolved.
+                it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
+                )
+                val bundle = project.findProperty("robolectricBundleDir") as String?
+                if (bundle != null) {
+                    it.systemProperty(
+                        "robolectric.dependency.dir",
+                        rootProject.file(bundle).absolutePath,
+                    )
+                }
+            }
         }
     }
 }
