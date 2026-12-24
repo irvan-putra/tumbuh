@@ -75,4 +75,30 @@ public class LabelsAndDraftsTest {
     assertEquals(1, items.size());
     assertTrue(items.get(0).log.isEmpty());
   }
+  @Test
+  public void twoThingsThatWeighTheSameAndWereMadeTogetherPickTheFirst() {
+    Item a1 = new Item();
+    a1.id = 1;
+    a1.title = "First";
+    a1.weight = 3;
+    a1.created = 1000;
+    Item a2 = new Item();
+    a2.id = 2;
+    a2.title = "Second";
+    a2.weight = 3;
+    a2.created = 1000;
+
+    assertEquals("First", Triage.startHere(java.util.Arrays.asList(a1, a2)).title);
+  }
+
+  @Test
+  public void someoneInThePeopleAreaAskingForHelpGetsTheHelpDraftNotTheGreeting() {
+    Item it = new Item();
+    it.title = "Sam";
+    it.area = Item.PEOPLE;
+
+    String draft = Triage.draft(it, Item.HELP);
+
+    assertTrue(draft, draft.contains("Could you help me with"));
+  }
 }

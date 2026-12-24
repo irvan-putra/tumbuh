@@ -606,4 +606,53 @@ public class MainActivityTest {
 
     assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
   }
+  @Test
+  public void anItemWithNoHistoryShowsNoHistorySection() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.log.clear();
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    assertNull("no history yet, so no heading", text(a, "History"));
+  }
+
+  @Test
+  public void skippingTheFirstStepSavesAnEmptyOne() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    pressCard(a, "Keep it");
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("", Storage.load(a).get(0).firstStep);
+  }
+
+  @Test
+  public void finishingAnItemOffersNoDraftBecauseThereIsNothingToSend() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    pressCard(a, "It is done");
+    ShadowLooper.idleMainLooper();
+
+    assertEquals(Item.DONE, Storage.load(a).get(0).status);
+  }
+
+  @Test
+  public void aResultWithNoUriIsIgnored() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent());
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
 }
