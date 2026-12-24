@@ -17,10 +17,14 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** The screens, walked the way a person walks them: read the words, press the thing. */
 @RunWith(RobolectricTestRunner.class)
@@ -58,30 +62,40 @@ public class MainActivityTest {
     return find(content(a), Button.class, s);
   }
 
-  /** The nth button reading {@code label}, for the lists that repeat the same word. */
-  private static Button nthButton(MainActivity a, String label, int n) {
-    return nth(content(a), label, n, new int[] {0});
-  }
-
-  private static Button nth(View v, String label, int want, int[] seen) {
-    if (v instanceof Button && label.equals(String.valueOf(((TextView) v).getText()))) {
-      if (seen[0] == want) return (Button) v;
-      seen[0]++;
-    }
-    if (v instanceof ViewGroup) {
-      ViewGroup g = (ViewGroup) v;
-      for (int i = 0; i < g.getChildCount(); i++) {
-        Button hit = nth(g.getChildAt(i), label, want, seen);
-        if (hit != null) return hit;
-      }
-    }
-    return null;
-  }
-
   private static void press(MainActivity a, String label) {
     Button b = button(a, label);
     assertNotNull("no button reading: " + label, b);
     b.performClick();
+  }
+
+
+  /** A choice card is the clickable view; the words inside it are not. */
+  private static void pressCard(MainActivity a, String label) {
+    TextView t = text(a, label);
+    assertNotNull("no card reading: " + label, t);
+    View v = t;
+    while (v != null && !v.hasOnClickListeners()) {
+      v = (v.getParent() instanceof View) ? (View) v.getParent() : null;
+    }
+    assertNotNull("card is not clickable: " + label, v);
+    v.performClick();
+  }
+
+  private static Item item(String title) {
+    Item it = new Item();
+    it.id = 1;
+    it.area = Item.COMMITMENTS;
+    it.title = title;
+    it.weight = 4;
+    it.created = it.updated = 1000L;
+    it.log.add("1000|Added");
+    return it;
+  }
+
+  private static void seed(Item... items) throws Exception {
+    List<Item> list = new ArrayList<>();
+    for (Item it : items) list.add(it);
+    Storage.save(RuntimeEnvironment.getApplication(), list);
   }
 
   @Test
@@ -116,7 +130,7 @@ public class MainActivityTest {
   public void anAreaWithNothingOpenSaysSoAndBackComesHome() {
     MainActivity a = launch();
 
-    Button open = nthButton(a, "Open", 0);
+    Button open = find(content(a), Button.class, "Open");
     assertNotNull("the first area card has no Open button", open);
     open.performClick();
 
@@ -169,23 +183,86 @@ public class MainActivityTest {
     assertNull("an empty title must not add an item", text(a, "Start here"));
     assertTrue(Storage.load(a).isEmpty());
   }
-  private static String dumpButtons(View v) {
-    StringBuilder sb = new StringBuilder();
-    if (v instanceof Button) sb.append("[").append(((TextView) v).getText()).append("]");
-    if (v instanceof ViewGroup) {
-      ViewGroup g = (ViewGroup) v;
-      for (int i = 0; i < g.getChildCount(); i++) sb.append(dumpButtons(g.getChildAt(i)));
+
+  @Test
+  public void anItemOpensWithItsDecisions() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    assertNotNull(text(a, "Start here"));
+    press(a, "Open it");
+
+    assertNotNull(text(a, "Reply to the landlord"));
+    assertNotNull(text(a, "Commitments  -  Not decided  -  weight 4/5"));
+    assertNotNull(text(a, "What do you want to do with this?"));
+    for (String choice :
+        new String[] {"Keep it", "Renegotiate it", "Ask for help", "Let it go", "It is done"}) {
+      assertNotNull("missing choice: " + choice, text(a, choice));
     }
-    return sb.toString();
   }
 
-  private static String dumpTexts(View v) {
-    StringBuilder sb = new StringBuilder();
-    if (v instanceof TextView) sb.append("{").append(((TextView) v).getText()).append("}");
-    if (v instanceof ViewGroup) {
-      ViewGroup g = (ViewGroup) v;
-      for (int i = 0; i < g.getChildCount(); i++) sb.append(dumpTexts(g.getChildAt(i)));
-    }
-    return sb.toString();
+  @Test
+  public void keepingItAsksForAFirstStepAndSavesWhatIsTyped() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "Keep it");
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("choosing Keep it must ask for a first step", step);
+    EditText input = find(step.getWindow().getDecorView(), EditText.class, "");
+    assertNotNull(input);
+    input.setText("Find the letter");
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    List<Item> saved = Storage.load(a);
+    assertEquals(Item.KEEP, saved.get(0).status);
+    assertEquals("Find the letter", saved.get(0).firstStep);
+
+    AlertDialog draft = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("a kept item offers a draft to send", draft);
+    draft.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
+    ShadowLooper.idleMainLooper();
+  }
+
+  @Test
+  public void lettingItGoArchivesItAndLeavesTheItemScreen() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "Let it go");
+    ShadowLooper.idleMainLooper();
+
+    List<Item> saved = Storage.load(a);
+    assertEquals(Item.LETGO, saved.get(0).status);
+    assertNotNull("the area screen is where letting go leaves you", button(a, "+ Add to Commitments"));
+  }
+
+  @Test
+  public void backFromAnItemGoesToItsAreaAndBackAgainGoesHome() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    assertNotNull(text(a, "What do you want to do with this?"));
+
+    a.onBackPressed();
+    assertNotNull("back from an item lands on its area", button(a, "+ Add to Commitments"));
+
+    a.onBackPressed();
+    assertNotNull("back from an area lands home", text(a, "Start here"));
+  }
+
+  @Test
+  public void theDemoSwitchShowsTheMadeUpProfileAndSaysSo() {
+    MainActivity a = launch();
+
+    press(a, "Demo data: OFF - tap to show a made-up profile instead");
+
+    assertNotNull(text(a, "DEMO - made-up profile (Andi), not your real items"));
+    assertNotNull(button(a, "Demo data: ON (made-up profile) - tap to switch back to your items"));
   }
 }
