@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.AlertDialog;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.view.View;
 import android.view.ViewGroup;
@@ -264,5 +266,86 @@ public class MainActivityTest {
 
     assertNotNull(text(a, "DEMO - made-up profile (Andi), not your real items"));
     assertNotNull(button(a, "Demo data: ON (made-up profile) - tap to switch back to your items"));
+  }
+  @Test
+  public void editingAnItemChangesItsTitle() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull(dialog);
+    EditText title = find(dialog.getWindow().getDecorView(), EditText.class, "Reply to the landlord");
+    assertNotNull("the edit dialog starts from the current title", title);
+    title.setText("Reply to the landlord today");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord today", Storage.load(a).get(0).title);
+    assertNotNull(text(a, "Reply to the landlord today"));
+  }
+
+  @Test
+  public void changingTheFirstStepWritesIt() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    press(a, "Change the first step");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    EditText input = find(dialog.getWindow().getDecorView(), EditText.class, "");
+    assertNotNull(input);
+    input.setText("Find the letter");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Find the letter", Storage.load(a).get(0).firstStep);
+  }
+
+  @Test
+  public void theDraftCanBeCopied() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    press(a, "Draft a message to edit and send");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull(dialog);
+    dialog.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+    ShadowLooper.idleMainLooper();
+
+    ClipboardManager clip =
+        (ClipboardManager) RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE);
+    assertNotNull(clip.getPrimaryClip());
+    assertTrue(clip.getPrimaryClip().getItemAt(0).getText().length() > 0);
+  }
+
+  @Test
+  public void anArchivedItemSitsInTheArchiveAndComesBack() throws Exception {
+    Item gone = item("Old thing");
+    gone.status = Item.LETGO;
+    seed(gone);
+    MainActivity a = launch();
+
+    press(a, "Archive (let go or done): 1");
+    assertNotNull(text(a, "Nothing is deleted. You can bring anything back."));
+    assertNotNull(text(a, "Old thing"));
+
+    press(a, "Open");
+    press(a, "Bring it back");
+
+    assertEquals(Item.OPEN, Storage.load(a).get(0).status);
+  }
+
+  @Test
+  public void anItemWithHistoryShowsIt() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.log.add("1000|First step: find the letter");
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    assertNotNull(text(a, "History"));
   }
 }
