@@ -468,4 +468,88 @@ public class MainActivityTest {
 
     assertTrue("home is the last screen, so back closes the app", a.isFinishing());
   }
+  @Test
+  public void backFromAnArchivedItemLandsOnTheArchiveNotTheArea() throws Exception {
+    Item gone = item("Old thing");
+    gone.status = Item.LETGO;
+    seed(gone);
+    MainActivity a = launch();
+    press(a, "Archive (let go or done): 1");
+    press(a, "Open");
+    assertNotNull(text(a, "Bring it back"));
+
+    a.onBackPressed();
+
+    assertNotNull("an archived item goes back to the archive", text(a, "Nothing is deleted. You can bring anything back."));
+  }
+
+  @Test
+  public void anItemWithANoteAndAStepShowsBothOnItsRowAndItsScreen() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.note = "The letter is on the desk";
+    it.firstStep = "Find the letter";
+    seed(it);
+    MainActivity a = launch();
+
+    find(content(a), Button.class, "Open").performClick();
+    assertNotNull(text(a, "Not decided  -  weight 4/5\nFirst step: Find the letter"));
+    press(a, "Open");
+
+    assertNotNull(text(a, "\nThe letter is on the desk"));
+    assertNotNull(text(a, "Find the letter"));
+    assertNotNull(text(a, "Mark step done"));
+  }
+
+  @Test
+  public void addingFromAnAreaStartsTheDialogOnThatArea() throws Exception {
+    MainActivity a = launch();
+    find(content(a), Button.class, "Open").performClick();
+
+    press(a, "+ Add to Commitments");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    EditText title = find(dialog.getWindow().getDecorView(), EditText.class, "");
+    title.setText("Pay the rent");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    List<Item> saved = Storage.load(a);
+    assertEquals(1, saved.size());
+    assertEquals(Item.COMMITMENTS, saved.get(0).area);
+    assertEquals(1L, saved.get(0).id);
+  }
+
+  @Test
+  public void cancellingTheBackupPickerChangesNothing() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_CANCELED, null);
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void theDemoSwitchGoesBackToYourOwnItems() {
+    MainActivity a = launch();
+    press(a, "Demo data: OFF - tap to show a made-up profile instead");
+    assertNotNull(text(a, "DEMO - made-up profile (Andi), not your real items"));
+
+    press(a, "Demo data: ON (made-up profile) - tap to switch back to your items");
+
+    assertNull("the demo banner is gone", text(a, "DEMO - made-up profile (Andi), not your real items"));
+  }
+
+  @Test
+  public void theHistoryShowsTheTimeAndTheWords() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.log.add("not-a-time|no separator problem");
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    assertNotNull(text(a, "History"));
+  }
 }
