@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
                 String[] p = it.log.get(i).split("\\|", 2);
                 String when = "";
                 try { when = f.format(new Date(Long.parseLong(p[0]))); } catch (Exception e) { /* ignore */ }
-                col.addView(muted(when + "  " + (p.length > 1 ? p[1] : "")));
+                col.addView(muted(when + "  " + (p.length > 1 ? p[1] : p[0])));
             }
         }
         col.addView(spacer(8));

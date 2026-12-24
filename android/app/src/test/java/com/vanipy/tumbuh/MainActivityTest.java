@@ -552,4 +552,58 @@ public class MainActivityTest {
 
     assertNotNull(text(a, "History"));
   }
+  @Test
+  public void aSecondItemGetsTheNextIdRatherThanTheSameOne() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    press(a, "+ Add something that is weighing on me");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "").setText("Pay the rent");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    List<Item> saved = Storage.load(a);
+    assertEquals(2, saved.size());
+    assertEquals(2L, saved.get(1).id);
+  }
+
+  @Test
+  public void aHistoryLineWithNoSeparatorStillShowsItsWords() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.log.add("just words, no time");
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    assertNotNull(text(a, "  just words, no time"));
+  }
+
+  @Test
+  public void editingWithAnEmptyTitleKeepsTheOneItHad() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "Reply to the landlord").setText("");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void aResultWithNoFileIsIgnored() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, null);
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
 }
