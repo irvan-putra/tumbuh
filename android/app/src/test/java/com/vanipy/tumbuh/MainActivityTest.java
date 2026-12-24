@@ -414,4 +414,58 @@ public class MainActivityTest {
 
     assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
   }
+  @Test
+  public void markingAnItemDoneArchivesItAndLeavesTheItemScreen() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "It is done");
+    ShadowLooper.idleMainLooper();
+
+    assertEquals(Item.DONE, Storage.load(a).get(0).status);
+    assertNotNull("done leaves you on the area screen", button(a, "+ Add to Commitments"));
+  }
+
+  @Test
+  public void markingTheFirstStepDoneClearsItAndWritesTheHistory() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.firstStep = "Find the letter";
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    press(a, "Mark step done");
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("", saved.firstStep);
+    assertTrue(saved.log.toString(), saved.log.toString().contains("First step done: Find the letter"));
+  }
+
+  @Test
+  public void theDraftCanBeSharedAsText() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Draft a message to edit and send");
+
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull(dialog);
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Intent sent = Shadows.shadowOf(a).getNextStartedActivity();
+    assertNotNull("Share must hand the draft to the system", sent);
+    assertEquals(Intent.ACTION_CHOOSER, sent.getAction());
+  }
+
+  @Test
+  public void backFromHomeLetsTheActivityFinish() {
+    MainActivity a = launch();
+
+    a.onBackPressed();
+
+    assertTrue("home is the last screen, so back closes the app", a.isFinishing());
+  }
 }
