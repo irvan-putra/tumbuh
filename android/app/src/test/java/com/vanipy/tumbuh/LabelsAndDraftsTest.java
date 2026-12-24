@@ -40,4 +40,39 @@ public class LabelsAndDraftsTest {
 
     assertTrue(draft, draft.contains("Could you help me with"));
   }
+  @Test
+  public void whenTwoThingsWeighTheSameTheOlderOneStarts() {
+    Item newer = new Item();
+    newer.id = 1;
+    newer.title = "Newer";
+    newer.weight = 4;
+    newer.created = 2000;
+    Item older = new Item();
+    older.id = 2;
+    older.title = "Older";
+    older.weight = 4;
+    older.created = 1000;
+
+    assertEquals("Older", Triage.startHere(java.util.Arrays.asList(newer, older)).title);
+  }
+
+  @Test
+  public void aBackupFromANewerTumbuhIsRefusedRatherThanHalfRead() {
+    String newer = "{\"format\":\"tumbuh-backup\",\"version\":999,\"items\":[]}";
+    try {
+      Codec.decode(newer);
+      org.junit.Assert.fail("a newer backup must be refused");
+    } catch (org.json.JSONException expected) {
+      assertTrue(expected.getMessage(), expected.getMessage().contains("newer"));
+    }
+  }
+
+  @Test
+  public void anItemWithNoHistoryComesBackWithAnEmptyOne() throws Exception {
+    String json =
+        "{\"format\":\"tumbuh-backup\",\"version\":1,\"items\":[{\"id\":1,\"area\":0,\"title\":\"One\"}]}";
+    java.util.List<Item> items = Codec.decode(json);
+    assertEquals(1, items.size());
+    assertTrue(items.get(0).log.isEmpty());
+  }
 }
