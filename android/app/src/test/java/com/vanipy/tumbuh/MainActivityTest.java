@@ -5,10 +5,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -20,11 +23,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowLooper;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -347,5 +355,63 @@ public class MainActivityTest {
     press(a, "Open it");
 
     assertNotNull(text(a, "History"));
+  }
+  @Test
+  public void savingABackupWritesTheItemsToTheFileTheSystemPicks() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/backup.json");
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    Shadows.shadowOf(a.getContentResolver()).registerOutputStream(uri, out);
+
+    press(a, "Save a backup file");
+    // REQ_EXPORT is private to the activity; the request it started is the one to answer.
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    String written = out.toString("UTF-8");
+    assertTrue("the backup must carry the items", written.contains("Reply to the landlord"));
+  }
+
+  @Test
+  public void restoringFromABackupReplacesWhatIsOnThePhone() throws Exception {
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Restored thing"));
+    Uri uri = Uri.parse("content://test/restore.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog confirm = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("a restore asks before it replaces anything", confirm);
+    confirm.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restored thing", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void aFileThatIsNotABackupLeavesTheItemsAlone() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/junk.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(uri, new ByteArrayInputStream("not json".getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
   }
 }
