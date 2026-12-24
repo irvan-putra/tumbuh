@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    jacoco
 }
 
 val appVersionName = "0.2.2"
@@ -34,6 +35,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // JaCoCo measures only a covered run: without this AGP writes no exec file and the
+            // coverage tasks are skipped, so the gate would verify nothing at all.
+            enableUnitTestCoverage = true
+        }
         release {
             if (System.getenv("TUMBUH_KEYSTORE_FILE") != null) {
                 signingConfig = signingConfigs.getByName("release")
@@ -74,4 +80,64 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
     testImplementation("org.json:json:20240303")
+}
+jacoco { toolVersion = "0.8.12" }
+
+// The measured classes are the ones the debug unit tests run against. Ask the task that writes
+// them rather than guessing at AGP's intermediate layout.
+// This app is Kotlin only, so the classes come from the Kotlin compile output. Generated classes
+// (R, BuildConfig) are left out because the build writes them, not this repo.
+val appClasses =
+    fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        include("com/vanipy/tumbuh/**")
+        exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.class")
+    }
+
+val coverageExec =
+    layout.buildDirectory.file(
+        "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+    )
+
+tasks.withType<Test>().configureEach {
+    configure<JacocoTaskExtension> {
+        // Robolectric needs the no-location classes measured, and the JDK's own generated
+        // accessors must stay out of the agent or the test worker dies deserialising its config.
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(coverageExec)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(true)
+    }
+}
+
+// The gate: every line and every branch of the app's own code, no exclusions and no ignore list.
+// Defined before the suite reaches it, so the gap shows in a build rather than in a terminal.
+tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(coverageExec)
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "1.0".toBigDecimal()
+            }
+            limit {
+                counter = "BRANCH"
+                value = "COVEREDRATIO"
+                minimum = "1.0".toBigDecimal()
+            }
+        }
+    }
 }
