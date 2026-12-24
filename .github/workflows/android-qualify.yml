@@ -35,6 +35,10 @@ jobs:
       - run: chmod +x ./gradlew
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
+      # The gate: every line and every branch of the app's own code, no exclusions and no ignore
+      # list. It fails the build, which is the point - a gate nothing runs is decorative.
+      - name: Coverage gate
+        run: ./gradlew --no-daemon :app:jacocoTestCoverageVerification
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Assert package ID, version and no permissions
