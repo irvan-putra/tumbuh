@@ -68,4 +68,22 @@ public class WidgetProviderLifecycleTest {
 
     assertNotNull(shadow.getViewFor(id));
   }
+  @Test
+  public void withAnItemTheWidgetNamesItAndItsArea() throws Exception {
+    Item it = new Item();
+    it.id = 1;
+    it.title = "Reply to the landlord";
+    it.area = Item.COMMITMENTS;
+    it.weight = 4;
+    Storage.save(context, java.util.Collections.singletonList(it));
+
+    Bundle tall = new Bundle();
+    tall.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 220);
+    tall.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320);
+    android.widget.RemoteViews rv = TumbuhWidgetProvider.buildViews(context, tall);
+    View v = rv.apply(context, new FrameLayout(context));
+
+    assertEquals("Reply to the landlord", findText(v, R.id.widget_step_title));
+    assertEquals("Commitments  -  weight 4/5", findText(v, R.id.widget_step_detail));
+  }
 }
