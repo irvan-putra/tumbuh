@@ -81,7 +81,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
     testImplementation("org.json:json:20240303")
 }
-jacoco { toolVersion = "0.8.12" }
+jacoco { toolVersion = "0.8.16" }
 
 // The measured classes are the ones the debug unit tests run against. Ask the task that writes
 // them rather than guessing at AGP's intermediate layout.
