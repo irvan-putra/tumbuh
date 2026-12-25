@@ -10,7 +10,7 @@ The roadmap is the [Roadmap (not built)](#roadmap-not-built): one line per item,
 - `economics/`: seven models, historical estimates, both scenario charts, assumptions/rounding note, CSV and plain-text copy. Inputs dated 24 Oct 2026, not current quotes.
 - `workshop-proposal/`: generic landing-copy proposal, disabled enrollment controls and explicit pilot-loss note.
 
-This repository contains the public proposal site and the Android app. The 24 Oct 2026 workshop draft that used to sit in Kaji was merged into `workshop-proposal/`, illustration included, and its own page is gone. Personal biography and identifying context are excluded. No license or trademark rights are asserted by this publication.
+This repository contains the public proposal site and the Android app. The 24 Oct 2026 workshop draft that used to sit in Kaji was merged into `workshop-proposal/`, illustration included, and its own page is gone. Personal biography and identifying context are excluded. This repository is licensed AGPL-3.0 (see [LICENSE](LICENSE)); no trademark rights are asserted.
 
 
 ## Android app
