@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
     private LinearLayout col;
     private int screen = 0;       // 0 home, 1 area, 2 item, 3 archive, 4 about
     private int currentArea = 0;
-    private long currentItem = 0;
+    private Item current;   // the item the item screen is about; set by the row that opens it
 
     @Override
     protected void onCreate(Bundle b) {
@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (screen == 2) { Item it = find(currentItem); screen = (it != null && it.isArchived()) ? 3 : 1; show(); }
+        if (screen == 2) { screen = current.isArchived() ? 3 : 1; show(); }
         else if (screen != 0) go(0);
         else super.onBackPressed();
     }
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
             col.addView(card("Start here", start.title + "\n" + Item.AREA_NAMES[start.area]
                     + "  -  weight " + start.weight + "/5"
                     + (start.firstStep.isEmpty() ? "" : "\nFirst step: " + start.firstStep),
-                "Open it", v -> { currentItem = start.id; go(2); }));
+                "Open it", v -> { current = start; go(2); }));
         }
         col.addView(spacer(8));
         col.addView(primary("+ Add something that is weighing on me", v -> addDialog(-1)));
@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
     private View itemRow(Item it) {
         return card(it.title, Item.statusLabel(it.status) + "  -  weight " + it.weight + "/5"
                 + (it.firstStep.isEmpty() ? "" : "\nFirst step: " + it.firstStep),
-            "Open", v -> { currentItem = it.id; go(2); });
+            "Open", v -> { current = it; go(2); });
     }
 
     private void archiveScreen() {
@@ -157,8 +157,7 @@ public class MainActivity extends Activity {
     }
 
     private void itemScreen() {
-        final Item it = find(currentItem);
-        if (it == null) { go(0); return; }
+        final Item it = current;
         col.addView(title(it.title));
         col.addView(muted(Item.AREA_NAMES[it.area] + "  -  " + Item.statusLabel(it.status) + "  -  weight " + it.weight + "/5"));
         if (!it.note.isEmpty()) col.addView(body("\n" + it.note));
@@ -355,8 +354,6 @@ public class MainActivity extends Activity {
     }
 
     // ---------- data helpers ----------
-    private Item find(long id) { for (Item it : items) if (it.id == id) return it; return null; }
-
     private long nextId() { long m = 0; for (Item it : items) m = Math.max(m, it.id); return m + 1; }
 
     private void note(Item it, String text) {
