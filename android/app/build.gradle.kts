@@ -122,7 +122,9 @@ tasks.register<JacocoReport>("jacocoTestReport") {
 // The gate: every line and every branch of the app's own code, no exclusions and no ignore list.
 // Defined before the suite reaches it, so the gap shows in a build rather than in a terminal.
 tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
-    dependsOn("testDebugUnitTest")
+    // The report as well as the tests: the counters printed below come from the same report, and a
+    // task that judges a figure nobody can look at is a task that passes by not being read.
+    dependsOn("testDebugUnitTest", "jacocoTestReport")
     classDirectories.setFrom(appClasses)
     sourceDirectories.setFrom(files("src/main/java"))
     executionData.setFrom(coverageExec)
@@ -139,5 +141,39 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
                 minimum = "1.0".toBigDecimal()
             }
         }
+    }
+    // Print the counters this task judged, not only the ratios it failed on: found, missed and the
+    // ratio for each measure, so a number that disagrees with the report beside it is visible here
+    // rather than argued about. The figures come from the same classes, sources and exec data the
+    // limits above are checked against.
+    doLast {
+        val csv = project.layout.buildDirectory
+            .file("reports/jacoco/jacocoTestReport/jacocoTestReport.csv").get().asFile
+        if (!csv.exists()) {
+            logger.lifecycle("coverage counters: no report to read at $csv")
+            return@doLast
+        }
+        val lines = csv.readLines().filter { it.isNotBlank() }
+        val header = lines.first().split(",")
+        val rows = lines.drop(1)
+        val out = StringBuilder("coverage counters the gate judged:")
+        for (measure in listOf("INSTRUCTION", "BRANCH", "LINE", "METHOD")) {
+            val missedAt = header.indexOf("${measure}_MISSED")
+            val coveredAt = header.indexOf("${measure}_COVERED")
+            if (missedAt < 0 || coveredAt < 0) continue
+            var missed = 0L
+            var covered = 0L
+            for (row in rows) {
+                val cells = row.split(",")
+                missed += cells.getOrNull(missedAt)?.toLongOrNull() ?: 0L
+                covered += cells.getOrNull(coveredAt)?.toLongOrNull() ?: 0L
+            }
+            val total = missed + covered
+            val ratio = if (total == 0L) 100.0 else covered.toDouble() * 100.0 / total
+            out.append(
+                String.format("\n  %s: %d found, %d missed, %.2f%% covered", measure, total, missed, ratio)
+            )
+        }
+        logger.lifecycle(out.toString())
     }
 }
