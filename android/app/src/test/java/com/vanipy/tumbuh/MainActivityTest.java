@@ -29,9 +29,13 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowToast;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +93,18 @@ public class MainActivityTest {
     }
     assertNotNull("card is not clickable: " + label, v);
     v.performClick();
+  }
+
+  private static EditText firstEditText(View v) {
+    if (v instanceof EditText) return (EditText) v;
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        EditText hit = firstEditText(g.getChildAt(i));
+        if (hit != null) return hit;
+      }
+    }
+    return null;
   }
 
   private static Item item(String title) {
@@ -654,5 +670,200 @@ public class MainActivityTest {
     ShadowLooper.idleMainLooper();
 
     assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void savingAFirstStepForAPersonOffersTheGreetingDraft() throws Exception {
+    Item person = item("Sam");
+    person.area = Item.PEOPLE;
+    seed(person);
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "Keep it");
+    ShadowLooper.idleMainLooper();
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    find(step.getWindow().getDecorView(), EditText.class, "").setText("Write two lines");
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog draft = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("a kept person offers a draft to send", draft);
+    assertNotNull(
+        "the greeting is in the box, ready to edit",
+        find(
+            draft.getWindow().getDecorView(),
+            EditText.class,
+            "Hi! It has been a while and I was thinking of you. How have you been?"));
+  }
+
+  @Test
+  public void aResultForARequestThisScreenNeverMadeChangesNothing() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+
+    a.onActivityResult(99, Activity.RESULT_OK, new Intent().setData(Uri.parse("content://test/other.json")));
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+    assertNull("an answer to nothing must not open anything", ShadowAlertDialog.getLatestAlertDialog());
+  }
+
+  @Test
+  public void aBackupThatCannotBeWrittenSaysSoAndKeepsTheItems() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/full.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerOutputStream(
+            uri,
+            new OutputStream() {
+              @Override
+              public void write(int b) throws IOException {
+                throw new IOException("no space left");
+              }
+            });
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Could not save the backup", ShadowToast.getTextOfLatestToast());
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void openingTheHeaviestItemFindsItAfterTheLighterOne() throws Exception {
+    Item lighter = item("Reply to the landlord");
+    Item heavier = item("Pay the rent");
+    heavier.id = 2;
+    heavier.weight = 5;
+    seed(lighter, heavier);
+    MainActivity a = launch();
+
+    find(content(a), Button.class, "Open").performClick();
+    press(a, "Open");
+
+    assertNotNull("the row that was pressed is the item that opens", text(a, "Pay the rent"));
+    assertNotNull(text(a, "Commitments  -  Not decided  -  weight 5/5"));
+  }
+
+  @Test
+  public void theItemScreensBackButtonGoesBackTheWayTheSystemOneDoes() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    assertNotNull(text(a, "What do you want to do with this?"));
+
+    press(a, "Back");
+
+    assertNotNull("the screen's own Back lands on the area", button(a, "+ Add to Commitments"));
+  }
+
+  @Test
+  public void renegotiatingAnItemOffersTheDraftThatChangesTheDeal() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "Renegotiate it");
+    ShadowLooper.idleMainLooper();
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals(Item.RENEGOTIATE, Storage.load(a).get(0).status);
+    AlertDialog draft = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull(draft);
+    String body = firstEditText(draft.getWindow().getDecorView()).getText().toString();
+    assertTrue(body, body.contains("I said I would do it and I have fallen behind"));
+  }
+
+  @Test
+  public void askingForHelpSavesTheDecisionAndOffersTheHelpDraft() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+
+    pressCard(a, "Ask for help");
+    ShadowLooper.idleMainLooper();
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals(Item.HELP, Storage.load(a).get(0).status);
+    assertEquals("no step was typed, so none is saved", "", Storage.load(a).get(0).firstStep);
+    AlertDialog draft = ShadowAlertDialog.getLatestAlertDialog();
+    String body = firstEditText(draft.getWindow().getDecorView()).getText().toString();
+    assertTrue(body, body.contains("Could you help me with"));
+  }
+
+  @Test
+  public void tappingAnIdeaPutsItInTheFirstStepBox() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    pressCard(a, "Keep it");
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog step = ShadowAlertDialog.getLatestAlertDialog();
+    View decor = step.getWindow().getDecorView();
+    String idea = "Write one sentence: what did I promise, to whom, and by when?";
+    Button suggestion = find(decor, Button.class, idea);
+    assertNotNull("the ideas are there to tap", suggestion);
+    suggestion.performClick();
+
+    assertEquals(idea, firstEditText(decor).getText().toString());
+    step.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+    assertEquals(idea, Storage.load(a).get(0).firstStep);
+  }
+
+  /** A directory holding a file at both names is the one state the atomic save cannot get past. */
+  private static void blockTheStore(MainActivity a) throws Exception {
+    for (String name : new String[] {Storage.NAME, Storage.NAME + ".bak"}) {
+      File f = new File(a.getFilesDir(), name);
+      assertTrue("could not clear " + f, !f.exists() || f.delete());
+      assertTrue("could not make " + f + " a directory", f.mkdirs());
+      assertTrue("could not fill " + f, new File(f, "in-the-way").createNewFile());
+    }
+  }
+
+  @Test
+  public void anEditThatCannotBeSavedSaysSoInsteadOfPretending() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    blockTheStore(a);
+
+    pressCard(a, "Let it go");
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Could not save. Use 'Save a backup file' now.", ShadowToast.getTextOfLatestToast());
+  }
+
+  @Test
+  public void aRestoreThatCannotBeSavedSaysNothingChangedAndLeavesTheFileAlone() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    java.util.List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Restored thing"));
+    Uri uri = Uri.parse("content://test/restore-full.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+    blockTheStore(a);
+
+    ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restore failed, nothing changed", ShadowToast.getTextOfLatestToast());
   }
 }

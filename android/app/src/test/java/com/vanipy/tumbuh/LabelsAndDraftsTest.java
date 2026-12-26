@@ -101,4 +101,13 @@ public class LabelsAndDraftsTest {
 
     assertTrue(draft, draft.contains("Could you help me with"));
   }
+
+  @Test
+  public void aPersonWithNoDecisionYetGetsNoDraftToSend() {
+    Item it = new Item();
+    it.title = "Sam";
+    it.area = Item.PEOPLE;
+
+    assertEquals("nothing has been decided, so there is nothing to send", "", Triage.draft(it, Item.OPEN));
+  }
 }

@@ -86,4 +86,22 @@ public class WidgetProviderLifecycleTest {
     assertEquals("Reply to the landlord", findText(v, R.id.widget_step_title));
     assertEquals("Commitments  -  weight 4/5", findText(v, R.id.widget_step_detail));
   }
+
+  @Test
+  public void aStoreTooBigToCountShowsNineNineNinePlus() throws Exception {
+    java.util.List<Item> many = new java.util.ArrayList<>();
+    for (int i = 1; i <= 1000; i++) {
+      Item it = new Item();
+      it.id = i;
+      it.title = "Thing " + i;
+      it.area = Item.SPACE;
+      many.add(it);
+    }
+    Storage.save(context, many);
+
+    View v = TumbuhWidgetProvider.buildViews(context, true, true).apply(context, new FrameLayout(context));
+
+    assertEquals("999+", findText(v, R.id.widget_step_title));
+    assertEquals("open", findText(v, R.id.widget_step_detail));
+  }
 }
