@@ -30,3 +30,6 @@ Historical downloads remain available in the source repository while the matchin
 ---
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
+
+- [#2 tumbuh: the Android badge rules go in the stylesheet all three pages already link](https://github.com/irvan-putra/tumbuh/issues/2)
+- [#3 Android checks: the app's own code under a 100% coverage gate](https://github.com/irvan-putra/tumbuh/issues/3)
