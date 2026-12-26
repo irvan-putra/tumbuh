@@ -146,12 +146,15 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     // ratio for each measure, so a number that disagrees with the report beside it is visible here
     // rather than argued about. The figures come from the same classes, sources and exec data the
     // limits above are checked against.
-    doLast {
+    //
+    // doFirst, not doLast: a rule violation fails this task before any doLast runs, and the run
+    // where the counters matter most is the red one - 24dc25a failed on "0.9" with nothing printed.
+    doFirst {
         val csv = project.layout.buildDirectory
             .file("reports/jacoco/jacocoTestReport/jacocoTestReport.csv").get().asFile
         if (!csv.exists()) {
             logger.lifecycle("coverage counters: no report to read at $csv")
-            return@doLast
+            return@doFirst
         }
         val lines = csv.readLines().filter { it.isNotBlank() }
         val header = lines.first().split(",")
