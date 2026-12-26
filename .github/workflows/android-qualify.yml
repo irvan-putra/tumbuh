@@ -35,6 +35,13 @@ jobs:
       - run: chmod +x ./gradlew
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
+      # Android's own lint over the app and its resources, and the Java conventions a compiler does
+      # not enforce. Both fail the job: neither keeps a baseline, and the only named acceptance is
+      # OldTargetApi, which is a decision about targetSdk and is written down in app/build.gradle.kts.
+      - name: Lint
+        run: ./gradlew --no-daemon :app:lintDebug
+      - name: Java conventions
+        run: ./gradlew --no-daemon checkstyleApp checkstyleAppTest
       # The gate: every line and every branch of the app's own code, no exclusions and no ignore
       # list. It fails the build, which is the point - a gate nothing runs is decorative.
       - name: Coverage gate

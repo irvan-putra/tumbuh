@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         col.addView(muted("Find your bearings. Everything stays on this phone."));
         if (DemoMode.isOn(this)) {
             TextView banner = new TextView(this);
-            banner.setText("DEMO - made-up profile (Andi), not your real items");
+            banner.setText(R.string.demo_banner);
             banner.setTextColor(0xFFB42828);
             banner.setTextSize(14);
             banner.setTypeface(null, android.graphics.Typeface.BOLD);

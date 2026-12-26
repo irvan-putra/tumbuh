@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     jacoco
+    checkstyle
 }
 
 val appVersionName = "0.2.2"
@@ -52,6 +53,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        // A finding nobody acts on is the same as no check, so every warning fails the job and there
+        // is no baseline file. OldTargetApi is the one named acceptance and it is a decision rather
+        // than a defect: moving targetSdk from 34 to 35 turns on edge-to-edge on Android 15, which
+        // changes what the screens draw under the system bars, and that needs a run on a real phone
+        // first. Remove the line when that run has happened.
+        warningsAsErrors = true
+        abortOnError = true
+        // IconLocation is the second: the launcher icon is one 192px picture written by
+        // tools/badge_icon.py on purpose, and the launcher scales it. Density variants are that
+        // generator's decision to make, not a file to add behind its back.
+        disable += "OldTargetApi"
+        disable += "IconLocation"
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -85,7 +101,7 @@ jacoco { toolVersion = "0.8.16" }
 
 // The measured classes are the ones the debug unit tests run against. Ask the task that writes
 // them rather than guessing at AGP's intermediate layout.
-// This app is Kotlin only, so the classes come from the Kotlin compile output. Generated classes
+// This app is Java only, so the classes come from the javac output. Generated classes
 // (R, BuildConfig) are left out because the build writes them, not this repo.
 val appClasses =
     fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
@@ -179,4 +195,23 @@ tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         }
         logger.lifecycle(out.toString())
     }
+}
+
+// The conventions no compiler enforces: tabs, trailing space, a file that does not end in a newline,
+// imports that are unused or repeated, an empty statement, a public type whose file is named
+// otherwise. Line length is deliberately not checked. The same config judges the app and its tests.
+val checkstyleApp by tasks.registering(Checkstyle::class) {
+    description = "Checkstyle over the app's own Java."
+    group = "verification"
+    source = fileTree("src/main/java")
+    classpath = files()
+    configFile = rootProject.file("config/checkstyle/checkstyle.xml")
+}
+
+val checkstyleAppTest by tasks.registering(Checkstyle::class) {
+    description = "Checkstyle over the app's tests."
+    group = "verification"
+    source = fileTree("src/test/java")
+    classpath = files()
+    configFile = rootProject.file("config/checkstyle/checkstyle.xml")
 }

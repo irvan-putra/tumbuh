@@ -16,7 +16,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="One small step"
+            android:text="@string/widget_one_small_step"
             android:textColor="#666666"
             android:textSize="13sp" />
 
@@ -24,7 +24,7 @@
             android:id="@+id/widget_demo_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="DEMO"
+            android:text="@string/widget_demo_badge"
             android:textColor="#B42828"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -36,7 +36,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="--"
+        android:text="@string/widget_step_placeholder"
         android:textColor="#222222"
         android:textSize="16sp"
         android:textStyle="bold"

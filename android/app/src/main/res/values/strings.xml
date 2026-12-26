@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_tumbuh_desc">One small step and open counts</string>
+    <string name="widget_one_small_step">One small step</string>
+    <string name="widget_demo_badge">DEMO</string>
+    <string name="widget_step_placeholder">--</string>
+    <string name="demo_banner">DEMO - made-up profile (Andi), not your real items</string>
 </resources>

@@ -1,5 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"><LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"  android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center" android:orientation="vertical" android:gravity="center_vertical" android:padding="4dp" android:background="@drawable/widget_counter_bg">
-<TextView android:id="@+id/widget_step_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="17sp" android:textColor="#FFFFFF" android:textStyle="bold" android:includeFontPadding="false" android:gravity="center" android:text="" /><TextView android:id="@+id/widget_step_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#CFD4DD" android:includeFontPadding="false" android:gravity="center" android:text="" /><TextView android:id="@+id/widget_demo_badge" android:layout_width="match_parent" android:gravity="center" android:layout_height="wrap_content" android:textSize="9sp" android:textColor="#FFCB85" android:textStyle="bold" android:includeFontPadding="false" android:visibility="gone" android:text="DEMO" /><TextView android:id="@+id/widget_counts" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#181C24" android:includeFontPadding="false" android:visibility="gone" android:text="" />
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <!-- The cell is wider than the counter on a one-cell widget, and the counter box is fixed at
+         48dp so it stays a square. Merging this box into the frame, as UselessParent suggests,
+         would stretch the box to the cell and lose the square. -->
+    <LinearLayout
+        tools:ignore="UselessParent"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:padding="4dp"
+        android:background="@drawable/widget_counter_bg">
+        <TextView
+            android:id="@+id/widget_step_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="17sp"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:gravity="center"
+            android:text="" />
+        <TextView
+            android:id="@+id/widget_step_detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="11sp"
+            android:textColor="#CFD4DD"
+            android:includeFontPadding="false"
+            android:gravity="center"
+            android:text="" />
+        <TextView
+            android:id="@+id/widget_demo_badge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="11sp"
+            android:textColor="#FFCB85"
+            android:textStyle="bold"
+            android:includeFontPadding="false"
+            android:gravity="center"
+            android:visibility="gone"
+            android:text="@string/widget_demo_badge" />
+        <TextView
+            android:id="@+id/widget_counts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="#181C24"
+            android:includeFontPadding="false"
+            android:visibility="gone"
+            android:text="" />
+    </LinearLayout>
 </FrameLayout>
