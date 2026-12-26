@@ -13,4 +13,3 @@ was fetched once on 21 December 2026.
 ## Own pages and artifacts
 
 - 18 December 2026: `vanipy.com/tumbuh/first-page-draft` - His tumbuh first-page draft (now 404). Page no longer opens (404 on 21 Dec 2026). Not used in this repo.
-- 19 November 2026: `github.com/irvan-putra/tumbuh-app` - The old tumbuh-app repo, now deleted. Page no longer opens (404 on 21 Dec 2026). Not used in this repo.
