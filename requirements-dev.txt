@@ -1,0 +1,6 @@
+# The Python test tools for tools/, pinned the way every repository pins them: a
+# ruff or coverage difference between a laptop and the job turns a green run red
+# for no reason. pytest and coverage only, because these tools are the only
+# Python here.
+pytest==8.4.2
+coverage==7.10.6

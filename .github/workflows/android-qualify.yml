@@ -101,3 +101,26 @@ jobs:
           path: coverage-point/point.json
           if-no-files-found: ignore
           retention-days: 7
+
+  tools:
+    # The repository's Python: the appender that turns a coverage report into this
+    # repository's history point, and the recorder that writes it through the API.
+    # Nothing exercised either one, so a wrong number in them would be recorded and
+    # never contradicted - the Android side is already at 100 on all four measures,
+    # and these two files were the only measured thing left out.
+    #
+    # No exclusion and no ignore list, the same gate the app has: statements and
+    # branches at 100, failing the job when they are not.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install the Python test tools
+        run: python3 -m pip install --quiet -r requirements-dev.txt
+      - name: Tests under coverage, and the gate
+        run: |
+          python3 -m coverage run -m pytest -q tests
+          python3 -m coverage report --show-missing --fail-under=100
