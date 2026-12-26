@@ -59,6 +59,21 @@ jobs:
             android/app/build/widget-snapshots/*.png
           if-no-files-found: warn
           retention-days: 5
+      # The gate's own report leaves the runner whether the gate passed or failed: a red gate that
+      # hides its report is a gate nobody can read. jacocoTestCoverageVerification only checks, so
+      # the report is written here first, on every event and whatever the gate said.
+      - name: The coverage report the gate read
+        if: always()
+        run: ./gradlew --no-daemon :app:jacocoTestReport
+      - name: Keep the coverage report the gate read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tumbuh-coverage-${{ github.sha }}
+          path: |
+            android/app/build/reports/jacoco/**
+          if-no-files-found: warn
+          retention-days: 7
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
         # point in its own run, and patuh reads those public files. One point per run, keyed on
@@ -69,7 +84,6 @@ jobs:
         # The job runs its gradle steps inside android/; this step works from the repository root.
         working-directory: ${{ github.workspace }}
         run: |
-          ./android/gradlew -p android --no-daemon :app:jacocoTestReport
           test -f android/app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 1; }
           python3 tools/coverage_point.py --jacoco android/app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
           git config user.name irvan-putra
