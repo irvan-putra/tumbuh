@@ -49,6 +49,21 @@ public class MainActivityTest {
     return Robolectric.buildActivity(MainActivity.class).setup().get();
   }
 
+  @Test
+  public void buildInfoVersionMatchesPackageVersion() throws Exception {
+    String packageName = RuntimeEnvironment.getApplication().getPackageName();
+    String packageVersion = RuntimeEnvironment.getApplication()
+        .getPackageManager()
+        .getPackageInfo(packageName, 0)
+        .versionName;
+
+    assertEquals(
+        "BuildInfo.VERSION (" + BuildInfo.VERSION + ") differs from package versionName ("
+            + packageVersion + ")",
+        packageVersion,
+        BuildInfo.VERSION);
+  }
+
   private static ViewGroup content(MainActivity a) {
     return a.findViewById(android.R.id.content);
   }

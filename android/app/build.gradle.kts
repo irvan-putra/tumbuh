@@ -4,8 +4,8 @@ plugins {
     checkstyle
 }
 
-val appVersionName = "0.2.2"
-val appVersionCode = 5
+val appVersionName = "0.3.3"
+val appVersionCode = 6
 
 base {
     archivesName.set("tumbuh-v$appVersionName")

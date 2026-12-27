@@ -52,10 +52,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK=$(find app/build/outputs/apk/debug -name 'tumbuh-v0.2.2-debug.apk' -type f | head -1)
+          VER=$(sed -n 's/^val appVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          CODE=$(sed -n 's/^val appVersionCode = \(.*\)/\1/p' app/build.gradle.kts)
+          APK=$(find app/build/outputs/apk/debug -name "tumbuh-v${VER}-debug.apk" -type f | head -1)
           test -n "$APK"
           AAPT=$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt | sort -V | tail -1)
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.vanipy.tumbuh' versionCode='5' versionName='0.2.2'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.vanipy.tumbuh' versionCode='${CODE}' versionName='${VER}'"
           if "$AAPT" dump permissions "$APK" | grep -q 'uses-permission'; then echo "unexpected permission"; "$AAPT" dump permissions "$APK"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
