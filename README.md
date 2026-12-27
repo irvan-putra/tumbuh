@@ -33,3 +33,4 @@ Built with AI assistance (Instinct and others). Not everything has been reviewed
 
 - [#2 tumbuh: the Android badge rules go in the stylesheet all three pages already link](https://github.com/irvan-putra/tumbuh/issues/2)
 - [#3 Android checks: the app's own code under a 100% coverage gate](https://github.com/irvan-putra/tumbuh/issues/3)
+- [#7 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/tumbuh/issues/7)
