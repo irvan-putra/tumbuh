@@ -35,6 +35,7 @@ import org.robolectric.shadows.ShadowToast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -395,6 +396,7 @@ public class MainActivityTest {
     Uri uri = Uri.parse("content://test/backup.json");
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     Shadows.shadowOf(a.getContentResolver()).registerOutputStream(uri, out);
+    Shadows.shadowOf(a.getContentResolver()).registerInputStream(uri, new ByteArrayInputStream(new byte[0]));
 
     press(a, "Save a backup file");
     // REQ_EXPORT is private to the activity; the request it started is the one to answer.
@@ -730,6 +732,7 @@ public class MainActivityTest {
     seed(item("Reply to the landlord"));
     MainActivity a = launch();
     Uri uri = Uri.parse("content://test/full.json");
+    Shadows.shadowOf(a.getContentResolver()).registerInputStream(uri, new ByteArrayInputStream(new byte[0]));
     Shadows.shadowOf(a.getContentResolver())
         .registerOutputStream(
             uri,
@@ -954,6 +957,91 @@ public class MainActivityTest {
     assertEquals("Restored", ShadowToast.getTextOfLatestToast());
     assertEquals("the backup's version is the list now", "", Storage.load(a).get(0).note);
     assertTrue("the working copy is still copied aside first", copyTakenAside(a));
+  }
+
+
+  @Test
+  public void savingOverAFileThatAlreadyHoldsSomethingWaitsForTheWords() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/existing.json");
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    Shadows.shadowOf(a.getContentResolver()).registerOutputStream(uri, out);
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(uri, new ByteArrayInputStream("an older backup".getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog gate = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("a file that already holds something is not written over silently", gate);
+    assertEquals("nothing is written before the words", 0, out.size());
+    EditText typed = firstEditText(gate.getWindow().getDecorView());
+    assertNotNull("the gate asks for words to be typed", typed);
+    Button go = gate.getButton(DialogInterface.BUTTON_POSITIVE);
+    assertFalse("nothing can be confirmed before the words are typed", go.isEnabled());
+
+    typed.setText("wrong words");
+    ShadowLooper.idleMainLooper();
+    assertFalse("a wrong word keeps it closed", go.isEnabled());
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+    assertEquals("a wrong word writes nothing", 0, out.size());
+    assertEquals("and says nothing was saved", null, ShadowToast.getTextOfLatestToast());
+
+    String hint = String.valueOf(typed.getHint());
+    typed.setText(hint.substring("Type ".length(), hint.length() - " to confirm".length()));
+    ShadowLooper.idleMainLooper();
+    assertTrue("the right words open it", go.isEnabled());
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertTrue("the backup is written once the words match",
+        out.toString("UTF-8").contains("Reply to the landlord"));
+    assertEquals("Backup saved", ShadowToast.getTextOfLatestToast());
+  }
+
+  @Test
+  public void savingToAFileThatHoldsNothingWritesStraightAway() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/new.json");
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    Shadows.shadowOf(a.getContentResolver()).registerOutputStream(uri, out);
+    Shadows.shadowOf(a.getContentResolver()).registerInputStream(uri, new ByteArrayInputStream(new byte[0]));
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    assertNull("an empty file needs no words", ShadowAlertDialog.getLatestAlertDialog());
+    assertTrue(out.toString("UTF-8").contains("Reply to the landlord"));
+  }
+
+  @Test
+  public void aFileThatCannotBeReadIsTreatedAsHoldingSomething() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    Uri uri = Uri.parse("content://test/unreadable.json");
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    Shadows.shadowOf(a.getContentResolver()).registerOutputStream(uri, out);
+    Shadows.shadowOf(a.getContentResolver()).registerInputStream(uri, new InputStream() {
+      @Override
+      public int read() throws IOException {
+        throw new IOException("this provider will not say");
+      }
+    });
+
+    press(a, "Save a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    assertNotNull("what cannot be read is not written over", ShadowAlertDialog.getLatestAlertDialog());
+    assertEquals("nothing is written", 0, out.size());
   }
 
   /** A directory holding a file at both names is the one state the atomic save cannot get past. */

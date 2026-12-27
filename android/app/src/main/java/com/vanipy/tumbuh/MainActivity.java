@@ -215,8 +215,10 @@ public class MainActivity extends Activity {
             + "- It has no reminders yet, and no account or sync."));
         col.addView(section("\nYour data"));
         col.addView(body("Stored only in this app's private storage. Android app backup is switched off, "
-            + "so use 'Save a backup file' to keep a copy. Restoring first saves a copy of what you have now, "
-            + "and a backup that would drop something added since is shown first, and only restored after you type the two words it asks for. Uninstalling the app deletes the data."));
+            + "so use 'Save a backup file' to keep a copy; saving over a file that already holds one asks for two "
+            + "typed words first. Restoring first saves a copy of what you have now, and a backup that would drop "
+            + "something added since is shown first, and only restored after you type the two words it asks for. "
+            + "Uninstalling the app deletes the data."));
         col.addView(spacer(8));
         col.addView(secondary("Back", v -> go(0)));
     }
@@ -331,35 +333,35 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (req == REQ_EXPORT) {
+            // A file that already holds something is not written over until the words are typed.
+            if (holdsSomething(uri)) askToOverwriteFile(uri);
+            else writeBackup(uri);
+            return;
+        }
+        if (req != REQ_IMPORT) return;
         try {
-            if (req == REQ_EXPORT) {
-                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    out.write(Codec.encode(items, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8));
-                }
-                toast("Backup saved");
-            } else if (req == REQ_IMPORT) {
-                String text;
-                try (InputStream in = getContentResolver().openInputStream(uri)) { text = Storage.readAll(in); }
-                final List<Item> loaded = Codec.decode(text);
-                // The backup is a copy taken at one moment; the phone holds whatever has been written
-                // since. A restore that would drop any of that is shown rather than carried out.
-                final List<String> lost = Restore.wouldLose(items, loaded);
-                if (!lost.isEmpty()) {
-                    new AlertDialog.Builder(this)
-                        .setTitle("Nothing was restored")
-                        .setMessage("This backup would drop " + count(lost) + " you have now:\n\n" + bullets(lost)
-                            + "\n\nEither they are not in the backup, or the backup has an older version of them. "
-                            + "Nothing on the phone was changed.")
-                        .setPositiveButton("Keep what I have", null)
-                        // The way through is a second step: this press only asks again.
-                        .setNeutralButton("Restore anyway", (d, w) -> askToDrop(loaded, lost))
-                        .show();
-                    return;
-                }
-                askToRestore(loaded);
+            String text;
+            try (InputStream in = getContentResolver().openInputStream(uri)) { text = Storage.readAll(in); }
+            final List<Item> loaded = Codec.decode(text);
+            // The backup is a copy taken at one moment; the phone holds whatever has been written
+            // since. A restore that would drop any of that is shown rather than carried out.
+            final List<String> lost = Restore.wouldLose(items, loaded);
+            if (!lost.isEmpty()) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Nothing was restored")
+                    .setMessage("This backup would drop " + count(lost) + " you have now:\n\n" + bullets(lost)
+                        + "\n\nEither they are not in the backup, or the backup has an older version of them. "
+                        + "Nothing on the phone was changed.")
+                    .setPositiveButton("Keep what I have", null)
+                    // The way through is a second step, and a typed one.
+                    .setNeutralButton("Restore anyway", (d, w) -> askToDrop(loaded, lost))
+                    .show();
+                return;
             }
+            askToRestore(loaded);
         } catch (IOException | JSONException | RuntimeException e) {
-            toast(req == REQ_IMPORT ? "That file is not a tumbuh backup. Nothing changed." : "Could not save the backup");
+            toast("That file is not a tumbuh backup. Nothing changed.");
         }
     }
 
@@ -391,26 +393,41 @@ public class MainActivity extends Activity {
             .setNegativeButton("Cancel", null).show();
     }
 
-    /**
-     * The deliberate one: what would go, named, then two words typed before anything is overwritten.
-     * The same gate sahut puts in front of clearing: short words, one spelling each, case and the
-     * spaces around them ignored and the letters exact.
-     */
+    /** The deliberate one: what would go, named, then two words typed before anything is overwritten. */
     private void askToDrop(final List<Item> loaded, final List<String> lost) {
+        askForWords("Restore anyway?",
+            "This drops " + count(lost) + " from the phone:\n\n" + bullets(lost),
+            "\nA copy of what is on the phone now is kept in the app's own storage first, but the app "
+                + "cannot load it back. Save a backup file first if you want to be able to put these things back.",
+            "Restore anyway", () -> restore(loaded));
+    }
+
+    /** The same gate for a file the person picked that already holds something. */
+    private void askToOverwriteFile(final Uri target) {
+        askForWords("Replace that file?",
+            "The file you picked already holds something. Writing this backup over it replaces what is in "
+                + "it, and the app cannot put the old contents back.",
+            "\nSave this backup under another name if you want to keep what is in that file.",
+            "Replace it", () -> writeBackup(target));
+    }
+
+    /**
+     * The gate sahut puts in front of clearing, in a dialog: two short words, one syllable and one
+     * spelling each, typed before the action will run. Case and the spaces around them are ignored,
+     * the letters are not, and the action checks the words again itself.
+     */
+    private void askForWords(String title, String what, String note, String action, final Runnable then) {
         final String phrase = Gate.pick(new Random());
         final EditText typed = edit("Type " + phrase + " to confirm", "", false);
         LinearLayout box = vbox();
-        box.addView(body("This drops " + count(lost) + " from the phone:\n\n" + bullets(lost)));
-        box.addView(muted("\nA copy of what is on the phone now is kept in the app's own storage first, "
-            + "but the app cannot load it back. Save a backup file first if you want to be able to put "
-            + "these things back."));
+        box.addView(body(what));
+        box.addView(muted(note));
         box.addView(typed);
         final AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("Restore anyway?")
+            .setTitle(title)
             .setView(wrapScroll(box))
-            .setPositiveButton("Restore anyway", (d, w) -> {
-                // The button is disabled until the words match; the action checks again, as sahut's does.
-                if (Gate.matches(typed.getText().toString(), phrase)) restore(loaded);
+            .setPositiveButton(action, (d, w) -> {
+                if (Gate.matches(typed.getText().toString(), phrase)) then.run();
             })
             .setNegativeButton("Cancel", null)
             .create();
@@ -426,6 +443,25 @@ public class MainActivity extends Activity {
             });
         });
         dialog.show();
+    }
+
+    /** Whether the chosen file already holds anything. A file that cannot be read counts as holding something. */
+    private boolean holdsSomething(Uri uri) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            return in.read() >= 0;
+        } catch (IOException | RuntimeException e) {
+            return true;
+        }
+    }
+
+    private void writeBackup(Uri target) {
+        try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+            out.write(Codec.encode(items, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            toast("Could not save the backup");
+            return;
+        }
+        toast("Backup saved");
     }
 
     /** Saved first, then adopted: a save that fails leaves the phone and the screen as they were. */
