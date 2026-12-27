@@ -834,6 +834,28 @@ public class MainActivityTest {
     assertEquals(idea, Storage.load(a).get(0).firstStep);
   }
 
+
+  private static String message(AlertDialog dialog) {
+    assertNotNull("no dialog to read", dialog);
+    TextView shown = dialog.findViewById(android.R.id.message);
+    assertNotNull("the dialog has no message", shown);
+    return String.valueOf(shown.getText());
+  }
+
+  private static boolean copyTakenAside(MainActivity a) {
+    File[] files = a.getFilesDir().listFiles();
+    if (files == null) return false;
+    for (File f : files) if (f.getName().startsWith("before-restore-")) return true;
+    return false;
+  }
+
+  private static Item item(long id, int area, String title) {
+    Item it = item(title);
+    it.id = id;
+    it.area = area;
+    return it;
+  }
+
   /** A directory holding a file at both names is the one state the atomic save cannot get past. */
   private static void blockTheStore(MainActivity a) throws Exception {
     for (String name : new String[] {Storage.NAME, Storage.NAME + ".bak"}) {
@@ -862,7 +884,8 @@ public class MainActivityTest {
     seed(item("Reply to the landlord"));
     MainActivity a = launch();
     java.util.List<Item> incoming = new ArrayList<>();
-    incoming.add(item("Restored thing"));
+    incoming.add(item("Reply to the landlord"));
+    incoming.add(item(2, Item.INBOX, "Restored thing"));
     Uri uri = Uri.parse("content://test/restore-full.json");
     Shadows.shadowOf(a.getContentResolver())
         .registerInputStream(
@@ -880,4 +903,139 @@ public class MainActivityTest {
 
     assertEquals("Restore failed, nothing changed", ShadowToast.getTextOfLatestToast());
   }
+
+  @Test
+  public void aRestoreThatWouldDropWhatIsOnlyOnThePhoneShowsItAndChangesNothing() throws Exception {
+    seed(item("Call the dentist"), item(2, Item.INBOX, "Pay the electricity bill"));
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item(7, Item.COMMITMENTS, "Older thing"));
+    Uri uri = Uri.parse("content://test/older.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotNull("a restore that would drop something says so", dialog);
+    String message = message(dialog);
+    assertTrue("the dialog names the first thing only on the phone: " + message, message.contains("Call the dentist"));
+    assertTrue("and the second: " + message, message.contains("Pay the electricity bill"));
+    assertEquals("nothing is replaced", 2, Storage.load(a).size());
+  }
+
+  @Test
+  public void aRestoreThatWouldUndoAnEditMadeSinceTheBackupShowsIt() throws Exception {
+    Item edited = item("Reply to the landlord");
+    edited.note = "The letter is on the desk";
+    seed(edited);
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Reply to the landlord"));
+    Uri uri = Uri.parse("content://test/stale.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    String message = message(ShadowAlertDialog.getLatestAlertDialog());
+    assertTrue("the dialog names the item the backup has an older version of: " + message,
+        message.contains("Reply to the landlord"));
+    assertEquals("nothing is replaced", "The letter is on the desk", Storage.load(a).get(0).note);
+  }
+
+  @Test
+  public void aRestoreWhoseSaveFailsLeavesTheBackupsListOffTheScreen() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Reply to the landlord"));
+    Item gone = item(2, Item.INBOX, "Backup only thing");
+    gone.status = Item.LETGO;
+    incoming.add(gone);
+    Uri uri = Uri.parse("content://test/restore-fails.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+    blockTheStore(a);
+
+    ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restore failed, nothing changed", ShadowToast.getTextOfLatestToast());
+    press(a, "Archive (let go or done): 0");
+    assertNull("a save that failed must not leave the backup's list on the screen", text(a, "Backup only thing"));
+  }
+
+  @Test
+  public void aBackupThatMatchesThePhoneRestoresAndKeepsACopyOfWhatWasThere() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Reply to the landlord"));
+    Uri uri = Uri.parse("content://test/same.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+    ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restored", ShadowToast.getTextOfLatestToast());
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+    assertTrue("the copy taken before the restore is on the phone", copyTakenAside(a));
+  }
+
+  @Test
+  public void aRestoreWhileDemoModeIsOnLeavesTheRealListAlone() throws Exception {
+    seed(item("Reply to the landlord"));
+    DemoMode.set(RuntimeEnvironment.getApplication(), true);
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>(Storage.load(a, Storage.DEMO_NAME));
+    incoming.add(item(99, Item.SPACE, "Only in the backup"));
+    Uri uri = Uri.parse("content://test/demo.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+    ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restored", ShadowToast.getTextOfLatestToast());
+    assertEquals("the real list is untouched", 1, Storage.load(a).size());
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
+    assertEquals("the demo list took the restore", incoming.size(), Storage.load(a, Storage.DEMO_NAME).size());
+  }
+
 }

@@ -135,14 +135,9 @@ need("Save"); shot("15-export-picker")
 tap("Save", exact=True)
 need("Start here"); time.sleep(1); shot("16-after-export")
 
-# add a second item AFTER the backup, then restore the backup and expect it to be gone
-tap("Add something that is weighing")
-tap("What is weighing on you"); type_text("Second item added after backup")
-tap("Add", exact=True)
-need("Second item added after backup") if present("Second item added after backup") else need("Commitments  (2)")
-shot("17-two-items")
+# the backup taken a moment ago holds what the phone holds, so restoring it is a plain copy
 tap("Restore from a backup file")
-time.sleep(2); shot("18-restore-picker")
+time.sleep(2); shot("17-restore-picker")
 tap("tumbuh-v")
 time.sleep(2)
 if not present("Restore 1 items?"):
@@ -150,9 +145,28 @@ if not present("Restore 1 items?"):
     adb("shell", "input", "tap", "300", "900"); time.sleep(2)
 if not present("Restore 1 items?") and present("Files in Downloads"):
     tap("tumbuh-v"); time.sleep(2)
-need("Restore 1 items?"); shot("19-restore-confirm")
+need("Restore 1 items?"); shot("18-restore-confirm")
 tap("Restore", exact=True)
-need("Commitments  (1)"); shot("20-after-restore")
+need("Commitments  (1)"); shot("19-after-restore")
+
+# add a second item AFTER the backup: the backup is now behind the phone, so the same restore is
+# shown and refused rather than carried out, and the second item survives
+tap("Add something that is weighing")
+tap("What is weighing on you"); type_text("Second item added after backup")
+tap("Add", exact=True)
+need("Second item added after backup") if present("Second item added after backup") else need("Commitments  (2)")
+shot("20-two-items")
+tap("Restore from a backup file")
+time.sleep(2); shot("21-restore-picker")
+tap("tumbuh-v")
+time.sleep(2)
+if not present("Nothing was restored"):
+    adb("shell", "input", "tap", "300", "900"); time.sleep(2)
+if not present("Nothing was restored") and present("Files in Downloads"):
+    tap("tumbuh-v"); time.sleep(2)
+need("Nothing was restored"); need("Second item added after backup"); shot("22-restore-refused")
+tap("Keep what I have", exact=True)
+need("Commitments  (2)"); shot("23-second-item-survived")
 
 # bad file is rejected without changing data: the app's own earlier-kept copies are not picked here,
 # so just check the data is unchanged and the app still responds.
@@ -161,5 +175,5 @@ need("Start here")
 # launcher icon as the user sees it
 adb("shell", "input", "keyevent", "3"); time.sleep(2)
 adb("shell", "input", "swipe", "540", "1900", "540", "600", "300"); time.sleep(2)
-shot("21-launcher-drawer")
+shot("24-launcher-drawer")
 print("SMOKE OK")

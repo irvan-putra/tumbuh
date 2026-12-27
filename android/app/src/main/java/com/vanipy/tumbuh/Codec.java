@@ -20,24 +20,32 @@ public final class Codec {
         root.put("version", VERSION);
         root.put("appVersion", appVersion);
         JSONArray arr = new JSONArray();
-        for (Item it : items) {
-            JSONObject o = new JSONObject();
-            o.put("id", it.id);
-            o.put("area", it.area);
-            o.put("title", it.title);
-            o.put("note", it.note);
-            o.put("weight", it.weight);
-            o.put("status", it.status);
-            o.put("firstStep", it.firstStep);
-            o.put("created", it.created);
-            o.put("updated", it.updated);
-            JSONArray log = new JSONArray();
-            for (String l : it.log) log.put(l);
-            o.put("log", log);
-            arr.put(o);
-        }
+        for (Item it : items) arr.put(itemJson(it));
         root.put("items", arr);
         return root.toString(2);
+    }
+
+    /** Everything one item carries, in the one place that knows the list of fields. */
+    static JSONObject itemJson(Item it) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", it.id);
+        o.put("area", it.area);
+        o.put("title", it.title);
+        o.put("note", it.note);
+        o.put("weight", it.weight);
+        o.put("status", it.status);
+        o.put("firstStep", it.firstStep);
+        o.put("created", it.created);
+        o.put("updated", it.updated);
+        JSONArray log = new JSONArray();
+        for (String l : it.log) log.put(l);
+        o.put("log", log);
+        return o;
+    }
+
+    /** The same fields as text, for comparing two versions of one item. */
+    static String itemKey(Item it) throws JSONException {
+        return itemJson(it).toString();
     }
 
     /** Throws JSONException for anything that is not a tumbuh backup. Never returns partial data. */

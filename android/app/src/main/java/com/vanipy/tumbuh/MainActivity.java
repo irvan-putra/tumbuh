@@ -212,7 +212,8 @@ public class MainActivity extends Activity {
             + "- It has no reminders yet, and no account or sync."));
         col.addView(section("\nYour data"));
         col.addView(body("Stored only in this app's private storage. Android app backup is switched off, "
-            + "so use 'Save a backup file' to keep a copy. Restoring first saves a copy of what you have now. Uninstalling the app deletes the data."));
+            + "so use 'Save a backup file' to keep a copy. Restoring first saves a copy of what you have now, "
+            + "and it will not restore a backup that would drop something added since. Uninstalling the app deletes the data."));
         col.addView(spacer(8));
         col.addView(secondary("Back", v -> go(0)));
     }
@@ -337,13 +338,30 @@ public class MainActivity extends Activity {
                 String text;
                 try (InputStream in = getContentResolver().openInputStream(uri)) { text = Storage.readAll(in); }
                 final List<Item> loaded = Codec.decode(text);
+                // The backup is a copy taken at one moment; the phone holds whatever has been written
+                // since. A restore that would drop any of that is shown rather than carried out.
+                final List<String> lost = Restore.wouldLose(items, loaded);
+                if (!lost.isEmpty()) {
+                    new AlertDialog.Builder(this)
+                        .setTitle("Nothing was restored")
+                        .setMessage("This backup would drop " + lost.size()
+                            + (lost.size() == 1 ? " thing you have now:" : " things you have now:")
+                            + "\n\n" + bullets(lost)
+                            + "\n\nEither they are not in the backup, or the backup has an older version of them. "
+                            + "Nothing on the phone was changed.")
+                        .setPositiveButton("Keep what I have", null)
+                        .show();
+                    return;
+                }
                 new AlertDialog.Builder(this).setTitle("Restore " + loaded.size() + " items?")
-                    .setMessage("This replaces what is on the phone now. A copy of the current data is kept first.")
+                    .setMessage("This replaces what is on the phone now. Nothing on the phone is missing from this "
+                        + "backup, and a copy of the current data is kept first.")
                     .setPositiveButton("Restore", (d, w) -> {
                         try {
                             Storage.keepCopy(this, items, "restore");
+                            // Saved first: a save that fails leaves the list on the phone and on the screen as it was.
+                            Storage.save(this, DemoMode.activeStore(this), loaded);
                             items = loaded;
-                            Storage.save(this, items);
                             screen = 0; show(); toast("Restored");
                         } catch (IOException | JSONException e) { toast("Restore failed, nothing changed"); }
                     }).setNegativeButton("Cancel", null).show();
@@ -371,6 +389,15 @@ public class MainActivity extends Activity {
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    private static String bullets(List<String> names) {
+        StringBuilder b = new StringBuilder();
+        for (String n : names) {
+            if (b.length() > 0) b.append('\n');
+            b.append("- ").append(n);
+        }
+        return b.toString();
+    }
 
     private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);

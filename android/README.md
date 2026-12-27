@@ -16,7 +16,7 @@ Version 0.3.3. Current releases: https://github.com/irvan-putra/tumbuh/releases 
 
 ## Your data
 
-Items are stored in the app's private storage on the phone. Android's app backup is off. Use "Save a backup file" to keep a JSON copy, and "Restore from a backup file" to load one; restoring first keeps a copy of the current data. Archived items are kept and can be brought back; nothing is deleted.
+Items are stored in the app's private storage on the phone. Android's app backup is off. Use "Save a backup file" to keep a JSON copy, and "Restore from a backup file" to load one; restoring first keeps a copy of the current data, and a backup that would drop something added or changed since it was taken is shown and refused rather than carried out. Archived items are kept and can be brought back; nothing is deleted.
 
 ## Build
 
