@@ -1,7 +1,9 @@
 package com.vanipy.tumbuh;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -835,6 +837,16 @@ public class MainActivityTest {
   }
 
 
+  private static String allText(View v) {
+    StringBuilder b = new StringBuilder();
+    if (v instanceof TextView) b.append(((TextView) v).getText()).append('\n');
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) b.append(allText(g.getChildAt(i)));
+    }
+    return b.toString();
+  }
+
   private static String message(AlertDialog dialog) {
     assertNotNull("no dialog to read", dialog);
     TextView shown = dialog.findViewById(android.R.id.message);
@@ -854,6 +866,94 @@ public class MainActivityTest {
     it.id = id;
     it.area = area;
     return it;
+  }
+
+
+  @Test
+  public void restoreAnywayWaitsForTheTwoWordsAndAWrongWordChangesNothing() throws Exception {
+    seed(item("Call the dentist"), item(2, Item.INBOX, "Pay the electricity bill"));
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item(7, Item.COMMITMENTS, "Older thing"));
+    Uri uri = Uri.parse("content://test/anyway.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog refusal = ShadowAlertDialog.getLatestAlertDialog();
+    Button anyway = refusal.getButton(DialogInterface.BUTTON_NEUTRAL);
+    assertNotNull("the refusal offers a deliberate way through", anyway);
+    anyway.performClick();
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog gate = ShadowAlertDialog.getLatestAlertDialog();
+    assertNotSame("the deliberate press opens the words to type, it does not restore", refusal, gate);
+    String shown = allText(gate.getWindow().getDecorView());
+    assertTrue("the gate says what would go, by name: " + shown, shown.contains("Call the dentist"));
+    assertTrue("and the second name: " + shown, shown.contains("Pay the electricity bill"));
+    EditText typed = firstEditText(gate.getWindow().getDecorView());
+    assertNotNull("the gate asks for words to be typed", typed);
+    String hint = String.valueOf(typed.getHint());
+    assertTrue("the hint says what to type: " + hint, hint.startsWith("Type ") && hint.endsWith(" to confirm"));
+    Button go = gate.getButton(DialogInterface.BUTTON_POSITIVE);
+    assertFalse("nothing can be confirmed before the words are typed", go.isEnabled());
+
+    typed.setText("wrong words");
+    ShadowLooper.idleMainLooper();
+    assertFalse("a wrong word keeps it closed", go.isEnabled());
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+    assertNull("a wrong word restores nothing", ShadowToast.getTextOfLatestToast());
+    assertEquals("nothing on disk changed", 2, Storage.load(a).size());
+    assertNull("nothing on screen changed", text(a, "Older thing"));
+  }
+
+  @Test
+  public void theTypedWordsRestoreAndTheGateNamesWhatIsDropped() throws Exception {
+    Item edited = item("Reply to the landlord");
+    edited.note = "The letter is on the desk";
+    seed(edited);
+    MainActivity a = launch();
+    List<Item> incoming = new ArrayList<>();
+    incoming.add(item("Reply to the landlord"));
+    Uri uri = Uri.parse("content://test/anyway-two.json");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(
+            uri,
+            new ByteArrayInputStream(
+                Codec.encode(incoming, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8)));
+
+    press(a, "Restore from a backup file");
+    int req = Shadows.shadowOf(a).getNextStartedActivityForResult().requestCode;
+    a.onActivityResult(req, Activity.RESULT_OK, new Intent().setData(uri));
+    ShadowLooper.idleMainLooper();
+    ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+    ShadowLooper.idleMainLooper();
+
+    AlertDialog gate = ShadowAlertDialog.getLatestAlertDialog();
+    String shown = allText(gate.getWindow().getDecorView());
+    assertTrue("the gate names the item it would drop: " + shown, shown.contains("Reply to the landlord"));
+    EditText typed = firstEditText(gate.getWindow().getDecorView());
+    String hint = String.valueOf(typed.getHint());
+    String words = hint.substring("Type ".length(), hint.length() - " to confirm".length());
+    typed.setText("  " + words.toUpperCase() + "  ");
+    ShadowLooper.idleMainLooper();
+    Button go = gate.getButton(DialogInterface.BUTTON_POSITIVE);
+    assertTrue("the right words open it, whatever the case and the stray spaces", go.isEnabled());
+
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restored", ShadowToast.getTextOfLatestToast());
+    assertEquals("the backup's version is the list now", "", Storage.load(a).get(0).note);
+    assertTrue("the working copy is still copied aside first", copyTakenAside(a));
   }
 
   /** A directory holding a file at both names is the one state the atomic save cannot get past. */

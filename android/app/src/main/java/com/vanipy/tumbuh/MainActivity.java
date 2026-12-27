@@ -11,6 +11,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 
 public class MainActivity extends Activity {
     private static final int REQ_EXPORT = 11, REQ_IMPORT = 12;
@@ -213,7 +216,7 @@ public class MainActivity extends Activity {
         col.addView(section("\nYour data"));
         col.addView(body("Stored only in this app's private storage. Android app backup is switched off, "
             + "so use 'Save a backup file' to keep a copy. Restoring first saves a copy of what you have now, "
-            + "and it will not restore a backup that would drop something added since. Uninstalling the app deletes the data."));
+            + "and a backup that would drop something added since is shown first, and only restored after you type the two words it asks for. Uninstalling the app deletes the data."));
         col.addView(spacer(8));
         col.addView(secondary("Back", v -> go(0)));
     }
@@ -344,27 +347,16 @@ public class MainActivity extends Activity {
                 if (!lost.isEmpty()) {
                     new AlertDialog.Builder(this)
                         .setTitle("Nothing was restored")
-                        .setMessage("This backup would drop " + lost.size()
-                            + (lost.size() == 1 ? " thing you have now:" : " things you have now:")
-                            + "\n\n" + bullets(lost)
+                        .setMessage("This backup would drop " + count(lost) + " you have now:\n\n" + bullets(lost)
                             + "\n\nEither they are not in the backup, or the backup has an older version of them. "
                             + "Nothing on the phone was changed.")
                         .setPositiveButton("Keep what I have", null)
+                        // The way through is a second step: this press only asks again.
+                        .setNeutralButton("Restore anyway", (d, w) -> askToDrop(loaded, lost))
                         .show();
                     return;
                 }
-                new AlertDialog.Builder(this).setTitle("Restore " + loaded.size() + " items?")
-                    .setMessage("This replaces what is on the phone now. Nothing on the phone is missing from this "
-                        + "backup, and a copy of the current data is kept first.")
-                    .setPositiveButton("Restore", (d, w) -> {
-                        try {
-                            Storage.keepCopy(this, items, "restore");
-                            // Saved first: a save that fails leaves the list on the phone and on the screen as it was.
-                            Storage.save(this, DemoMode.activeStore(this), loaded);
-                            items = loaded;
-                            screen = 0; show(); toast("Restored");
-                        } catch (IOException | JSONException e) { toast("Restore failed, nothing changed"); }
-                    }).setNegativeButton("Cancel", null).show();
+                askToRestore(loaded);
             }
         } catch (IOException | JSONException | RuntimeException e) {
             toast(req == REQ_IMPORT ? "That file is not a tumbuh backup. Nothing changed." : "Could not save the backup");
@@ -389,6 +381,66 @@ public class MainActivity extends Activity {
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    /** The ordinary restore: nothing on the phone is missing from this backup. */
+    private void askToRestore(final List<Item> loaded) {
+        new AlertDialog.Builder(this).setTitle("Restore " + loaded.size() + " items?")
+            .setMessage("This replaces what is on the phone now. Nothing on the phone is missing from this "
+                + "backup, and a copy of the current data is kept first.")
+            .setPositiveButton("Restore", (d, w) -> restore(loaded))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /**
+     * The deliberate one: what would go, named, then two words typed before anything is overwritten.
+     * The same gate sahut puts in front of clearing: short words, one spelling each, case and the
+     * spaces around them ignored and the letters exact.
+     */
+    private void askToDrop(final List<Item> loaded, final List<String> lost) {
+        final String phrase = Gate.pick(new Random());
+        final EditText typed = edit("Type " + phrase + " to confirm", "", false);
+        LinearLayout box = vbox();
+        box.addView(body("This drops " + count(lost) + " from the phone:\n\n" + bullets(lost)));
+        box.addView(muted("\nA copy of what is on the phone now is kept in the app's own storage first, "
+            + "but the app cannot load it back. Save a backup file first if you want to be able to put "
+            + "these things back."));
+        box.addView(typed);
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Restore anyway?")
+            .setView(wrapScroll(box))
+            .setPositiveButton("Restore anyway", (d, w) -> {
+                // The button is disabled until the words match; the action checks again, as sahut's does.
+                if (Gate.matches(typed.getText().toString(), phrase)) restore(loaded);
+            })
+            .setNegativeButton("Cancel", null)
+            .create();
+        dialog.setOnShowListener(d -> {
+            final Button go = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            go.setEnabled(Gate.matches(typed.getText().toString(), phrase));
+            typed.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override public void afterTextChanged(Editable s) {
+                    go.setEnabled(Gate.matches(s.toString(), phrase));
+                }
+            });
+        });
+        dialog.show();
+    }
+
+    /** Saved first, then adopted: a save that fails leaves the phone and the screen as they were. */
+    private void restore(List<Item> loaded) {
+        try {
+            Storage.keepCopy(this, items, "restore");
+            Storage.save(this, DemoMode.activeStore(this), loaded);
+            items = loaded;
+            screen = 0; show(); toast("Restored");
+        } catch (IOException | JSONException e) { toast("Restore failed, nothing changed"); }
+    }
+
+    private static String count(List<String> names) {
+        return names.size() + (names.size() == 1 ? " thing" : " things");
+    }
 
     private static String bullets(List<String> names) {
         StringBuilder b = new StringBuilder();
