@@ -244,7 +244,11 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle("One small first step").setView(wrapScroll(box))
             .setPositiveButton("Save", (d, w) -> {
-                it.firstStep = input.getText().toString().trim();
+                String step = input.getText().toString().trim();
+                if (!step.equals(it.firstStep)) {
+                    remember(it, "First step", it.firstStep);
+                    it.firstStep = step;
+                }
                 if (!it.firstStep.isEmpty()) note(it, "First step: " + it.firstStep);
                 persist(); show();
                 if (!Triage.draft(it, it.status).isEmpty()) draftDialog(it, it.status);
@@ -307,9 +311,20 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Edit").setView(wrapScroll(box))
             .setPositiveButton("Save", (d, x) -> {
                 String title = t.getText().toString().trim();
-                if (!title.isEmpty()) it.title = title;
-                it.note = n.getText().toString().trim();
-                it.weight = w.getSelectedItemPosition() + 1;
+                if (!title.isEmpty() && !title.equals(it.title)) {
+                    remember(it, "Title", it.title);
+                    it.title = title;
+                }
+                String note = n.getText().toString().trim();
+                if (!note.equals(it.note)) {
+                    remember(it, "Note", it.note);
+                    it.note = note;
+                }
+                int weight = w.getSelectedItemPosition() + 1;
+                if (weight != it.weight) {
+                    remember(it, "Weight", it.weight + "/5");
+                    it.weight = weight;
+                }
                 it.updated = System.currentTimeMillis();
                 persist(); show();
             }).setNegativeButton("Cancel", null).show();
@@ -367,6 +382,14 @@ public class MainActivity extends Activity {
 
     // ---------- data helpers ----------
     private long nextId() { long m = 0; for (Item it : items) m = Math.max(m, it.id); return m + 1; }
+
+    /**
+     * A replaced value stays readable in the history, so the change is a version rather than a
+     * conflict: the old words can be read and put back. Nothing to keep when the old value was empty.
+     */
+    private void remember(Item it, String field, String was) {
+        if (!was.isEmpty()) note(it, field + " was: " + was);
+    }
 
     private void note(Item it, String text) {
         it.log.add(System.currentTimeMillis() + "|" + text);

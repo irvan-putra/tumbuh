@@ -18,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import org.junit.Test;
@@ -840,6 +841,18 @@ public class MainActivityTest {
   }
 
 
+  private static Spinner firstSpinner(View v) {
+    if (v instanceof Spinner) return (Spinner) v;
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        Spinner hit = firstSpinner(g.getChildAt(i));
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
   private static String allText(View v) {
     StringBuilder b = new StringBuilder();
     if (v instanceof TextView) b.append(((TextView) v).getText()).append('\n');
@@ -1042,6 +1055,121 @@ public class MainActivityTest {
 
     assertNotNull("what cannot be read is not written over", ShadowAlertDialog.getLatestAlertDialog());
     assertEquals("nothing is written", 0, out.size());
+  }
+
+
+  @Test
+  public void changingTheTitleKeepsTheOldOneInTheHistory() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "Reply to the landlord")
+        .setText("Reply to the landlord today");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("Reply to the landlord today", saved.title);
+    assertTrue("the history keeps what the title was: " + saved.log,
+        saved.log.toString().contains("Title was: Reply to the landlord"));
+  }
+
+  @Test
+  public void changingTheNoteKeepsTheOldOneInTheHistory() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.note = "The letter is on the desk";
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "The letter is on the desk")
+        .setText("The letter is on the fridge");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("The letter is on the fridge", saved.note);
+    assertTrue("the history keeps what the note was: " + saved.log,
+        saved.log.toString().contains("Note was: The letter is on the desk"));
+  }
+
+  @Test
+  public void aNoteOnAnItemThatHadNoneAddsNoHistoryLine() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "").setText("The letter is on the desk");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("The letter is on the desk", saved.note);
+    assertFalse("there was nothing to keep: " + saved.log, saved.log.toString().contains("Note was:"));
+  }
+
+  @Test
+  public void changingTheWeightKeepsTheOldOneInTheHistory() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    Spinner weight = firstSpinner(dialog.getWindow().getDecorView());
+    assertNotNull("the edit dialog offers the weight", weight);
+    weight.setSelection(4);
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals(5, saved.weight);
+    assertTrue("the history keeps what the weight was: " + saved.log,
+        saved.log.toString().contains("Weight was: 4/5"));
+  }
+
+  @Test
+  public void savingAnEditThatChangesNothingAddsNoHistory() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Edit title, note or weight");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("an edit that changes nothing says nothing: " + saved.log, 1, saved.log.size());
+  }
+
+  @Test
+  public void changingTheFirstStepKeepsTheOldOneInTheHistory() throws Exception {
+    Item it = item("Reply to the landlord");
+    it.firstStep = "Find the letter";
+    seed(it);
+    MainActivity a = launch();
+    press(a, "Open it");
+    press(a, "Change the first step");
+    AlertDialog unchanged = ShadowAlertDialog.getLatestAlertDialog();
+    unchanged.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+    assertFalse("a step saved as it was keeps nothing: " + Storage.load(a).get(0).log,
+        Storage.load(a).get(0).log.toString().contains("First step was:"));
+
+    press(a, "Change the first step");
+    AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+    find(dialog.getWindow().getDecorView(), EditText.class, "Find the letter")
+        .setText("Look in the drawer");
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    Item saved = Storage.load(a).get(0);
+    assertEquals("Look in the drawer", saved.firstStep);
+    assertTrue("the history keeps what the step was: " + saved.log,
+        saved.log.toString().contains("First step was: Find the letter"));
   }
 
   /** A directory holding a file at both names is the one state the atomic save cannot get past. */
