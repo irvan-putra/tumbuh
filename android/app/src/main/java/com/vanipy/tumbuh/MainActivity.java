@@ -28,6 +28,7 @@ import android.widget.Toast;
 
 import org.json.JSONException;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
             case 2: itemScreen(); break;
             case 3: archiveScreen(); break;
             case 4: aboutScreen(); break;
+            case 5: copiesScreen(); break;
             default: homeScreen();
         }
         scroll.scrollTo(0, 0);
@@ -128,6 +130,10 @@ public class MainActivity extends Activity {
         }));
         col.addView(secondary("Save a backup file", v -> exportBackup()));
         col.addView(secondary("Restore from a backup file", v -> importBackup()));
+        List<File> copies = Copies.in(getFilesDir());
+        if (!copies.isEmpty()) {
+            col.addView(secondary("Restore a copy the app kept (" + copies.size() + ")", v -> go(5)));
+        }
         col.addView(secondary("About and limits", v -> go(4)));
     }
 
@@ -218,7 +224,8 @@ public class MainActivity extends Activity {
             + "so use 'Save a backup file' to keep a copy; saving over a file that already holds one asks for two "
             + "typed words first. Restoring first saves a copy of what you have now, and a backup that would drop "
             + "something added since is shown first, and only restored after you type the two words it asks for. "
-            + "Uninstalling the app deletes the data."));
+            + "Before each restore replaces the list the app keeps a copy of it; those copies are offered under "
+            + "'Restore a copy the app kept', and clearing them asks for the same two words. Uninstalling the app deletes the data."));
         col.addView(spacer(8));
         col.addView(secondary("Back", v -> go(0)));
     }
@@ -358,23 +365,7 @@ public class MainActivity extends Activity {
         try {
             String text;
             try (InputStream in = getContentResolver().openInputStream(uri)) { text = Storage.readAll(in); }
-            final List<Item> loaded = Codec.decode(text);
-            // The backup is a copy taken at one moment; the phone holds whatever has been written
-            // since. A restore that would drop any of that is shown rather than carried out.
-            final List<String> lost = Restore.wouldLose(items, loaded);
-            if (!lost.isEmpty()) {
-                new AlertDialog.Builder(this)
-                    .setTitle("Nothing was restored")
-                    .setMessage("This backup would drop " + count(lost) + " you have now:\n\n" + bullets(lost)
-                        + "\n\nEither they are not in the backup, or the backup has an older version of them. "
-                        + "Nothing on the phone was changed.")
-                    .setPositiveButton("Keep what I have", null)
-                    // The way through is a second step, and a typed one.
-                    .setNeutralButton("Restore anyway", (d, w) -> askToDrop(loaded, lost))
-                    .show();
-                return;
-            }
-            askToRestore(loaded);
+            offerRestore(Codec.decode(text));
         } catch (IOException | JSONException | RuntimeException e) {
             toast("That file is not a tumbuh backup. Nothing changed.");
         }
@@ -406,6 +397,81 @@ public class MainActivity extends Activity {
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+
+    /**
+     * One path for every source of a restore, whether it came from a file the person picked or a copy
+     * the app kept: the comparison, the refusal, the gate and the save-first order are the same.
+     */
+    private void offerRestore(final List<Item> loaded) throws JSONException {
+        // The backup is a copy taken at one moment; the phone holds whatever has been written since.
+        final List<String> lost = Restore.wouldLose(items, loaded);
+        if (!lost.isEmpty()) {
+            new AlertDialog.Builder(this)
+                .setTitle("Nothing was restored")
+                .setMessage("This backup would drop " + count(lost) + " you have now:\n\n" + bullets(lost)
+                    + "\n\nEither they are not in the backup, or the backup has an older version of them. "
+                    + "Nothing on the phone was changed.")
+                .setPositiveButton("Keep what I have", null)
+                // The way through is a second step, and a typed one.
+                .setNeutralButton("Restore anyway", (d, w) -> askToDrop(loaded, lost))
+                .show();
+            return;
+        }
+        askToRestore(loaded);
+    }
+
+    private void copiesScreen() {
+        List<File> copies = Copies.in(getFilesDir());
+        col.addView(title("Copies the app kept"));
+        col.addView(muted("Each one was taken just before a restore replaced the list. Restoring one works "
+            + "the same way as restoring a backup file."));
+        if (copies.isEmpty()) col.addView(muted("\nNo copies yet."));
+        for (File f : copies) {
+            int held = itemsIn(f);
+            col.addView(card(stamp(Copies.taken(f)),
+                held < 0 ? "This copy cannot be read" : counted(held, "item", "items"),
+                "Restore", v -> restoreCopy(f)));
+        }
+        if (!copies.isEmpty()) {
+            col.addView(spacer(8));
+            col.addView(muted("The oldest is " + stamp(Copies.taken(copies.get(copies.size() - 1))) + "."));
+            col.addView(secondary("Clear these copies", v -> askToClearCopies(copies.size())));
+        }
+        col.addView(spacer(8));
+        col.addView(secondary("Back", v -> go(0)));
+    }
+
+    private void restoreCopy(File f) {
+        try {
+            offerRestore(Copies.read(f));
+        } catch (IOException | JSONException e) {
+            toast("That copy cannot be read. Nothing changed.");
+        }
+    }
+
+    /** How many items a copy holds, or -1 when it cannot be read. */
+    private static int itemsIn(File f) {
+        try {
+            return Copies.read(f).size();
+        } catch (IOException | JSONException e) {
+            return -1;
+        }
+    }
+
+    private static String stamp(long millis) {
+        return new SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(new Date(millis));
+    }
+
+    /** Clearing the app's own copies is destructive too, so it takes the same typed gate. */
+    private void askToClearCopies(int howMany) {
+        askForWords("Clear the copies?",
+            "This deletes " + counted(howMany, "copy", "copies") + " the app kept, and they cannot be brought back.",
+            "\nRestoring one first would put what it holds back in the list.",
+            "Clear them", () -> {
+                Copies.clear(getFilesDir());
+                show(); toast("Copies cleared");
+            });
+    }
 
     /** The ordinary restore: nothing on the phone is missing from this backup. */
     private void askToRestore(final List<Item> loaded) {
@@ -490,11 +556,15 @@ public class MainActivity extends Activity {
     /** Saved first, then adopted: a save that fails leaves the phone and the screen as they were. */
     private void restore(List<Item> loaded) {
         try {
-            Storage.keepCopy(this, items, "restore");
+            Storage.keepCopy(this, items);
             Storage.save(this, DemoMode.activeStore(this), loaded);
             items = loaded;
             screen = 0; show(); toast("Restored");
         } catch (IOException | JSONException e) { toast("Restore failed, nothing changed"); }
+    }
+
+    private static String counted(int n, String one, String many) {
+        return n + " " + (n == 1 ? one : many);
     }
 
     private static String count(List<String> names) {

@@ -36,6 +36,7 @@ import org.robolectric.shadows.ShadowToast;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.File;
@@ -841,6 +842,17 @@ public class MainActivityTest {
   }
 
 
+  private static File aCopy(long taken, Item... items) throws Exception {
+    List<Item> list = new ArrayList<>();
+    for (Item it : items) list.add(it);
+    File f = new File(RuntimeEnvironment.getApplication().getFilesDir(),
+        Copies.PREFIX + taken + Copies.SUFFIX);
+    try (FileOutputStream out = new FileOutputStream(f)) {
+      out.write(Codec.encode(list, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8));
+    }
+    return f;
+  }
+
   private static Spinner firstSpinner(View v) {
     if (v instanceof Spinner) return (Spinner) v;
     if (v instanceof ViewGroup) {
@@ -1170,6 +1182,120 @@ public class MainActivityTest {
     assertEquals("Look in the drawer", saved.firstStep);
     assertTrue("the history keeps what the step was: " + saved.log,
         saved.log.toString().contains("First step was: Find the letter"));
+  }
+
+
+  @Test
+  public void theHomeScreenOffersTheCopiesTheAppKeptOnlyWhenThereAreSome() throws Exception {
+    seed(item("Reply to the landlord"));
+    MainActivity a = launch();
+    assertNull("nothing kept yet, so nothing to offer", button(a, "Restore a copy the app kept (1)"));
+
+    aCopy(1000L, item("Older thing"));
+    MainActivity b = launch();
+    assertNotNull("a kept copy is offered on the way in",
+        button(b, "Restore a copy the app kept (1)"));
+  }
+
+  @Test
+  public void theCopiesScreenSaysWhenEachWasTakenAndHowManyItHolds() throws Exception {
+    seed(item("Reply to the landlord"));
+    aCopy(1000L, item("Older thing"), item(2, Item.INBOX, "Another old thing"));
+    MainActivity a = launch();
+
+    press(a, "Restore a copy the app kept (1)");
+
+    assertNotNull(text(a, "Copies the app kept"));
+    String shown = allText(content(a));
+    assertTrue("each copy says how many items it holds: " + shown, shown.contains("2 items"));
+    assertTrue("and when it was taken: " + shown,
+        shown.matches("(?s).*\\d{1,2} \\w{3} \\d{4}, \\d{2}:\\d{2}.*"));
+    assertTrue("and the oldest is named: " + shown, shown.contains("The oldest is"));
+
+    press(a, "Back");
+    assertNotNull("the copies screen has a way back", button(a, "Save a backup file"));
+  }
+
+  @Test
+  public void choosingACopyGoesThroughTheSameRefusalAsABackupFile() throws Exception {
+    seed(item("Call the dentist"));
+    aCopy(1000L, item("Older thing"));
+    MainActivity a = launch();
+
+    press(a, "Restore a copy the app kept (1)");
+    press(a, "Restore");
+
+    String message = message(ShadowAlertDialog.getLatestAlertDialog());
+    assertTrue("the copy that would drop something is refused the same way: " + message,
+        message.contains("Call the dentist"));
+    assertEquals("nothing is replaced", "Call the dentist", Storage.load(a).get(0).title);
+  }
+
+  @Test
+  public void aCopyThatMatchesThePhoneRestoresThroughTheSameConfirm() throws Exception {
+    seed(item("Reply to the landlord"));
+    aCopy(1000L, item("Reply to the landlord"), item(2, Item.INBOX, "Only in the copy"));
+    MainActivity a = launch();
+
+    press(a, "Restore a copy the app kept (1)");
+    press(a, "Restore");
+    AlertDialog confirm = ShadowAlertDialog.getLatestAlertDialog();
+    assertTrue("the ordinary confirm is the same one a backup file gets: " + message(confirm),
+        message(confirm).contains("Nothing on the phone is missing from this backup"));
+    confirm.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertEquals("Restored", ShadowToast.getTextOfLatestToast());
+    assertEquals(2, Storage.load(a).size());
+    assertTrue("a restore from a copy keeps a copy too", copyTakenAside(a));
+  }
+
+  @Test
+  public void clearingTheCopiesWaitsForTheWordsAndOnlyThenDeletes() throws Exception {
+    seed(item("Reply to the landlord"));
+    aCopy(1000L, item("Older thing"));
+    aCopy(2000L, item("Another old thing"));
+    MainActivity a = launch();
+
+    press(a, "Restore a copy the app kept (2)");
+    press(a, "Clear these copies");
+
+    AlertDialog gate = ShadowAlertDialog.getLatestAlertDialog();
+    EditText typed = firstEditText(gate.getWindow().getDecorView());
+    assertNotNull("clearing asks for words", typed);
+    Button go = gate.getButton(DialogInterface.BUTTON_POSITIVE);
+    typed.setText("wrong words");
+    ShadowLooper.idleMainLooper();
+    assertFalse("a wrong word keeps it closed", go.isEnabled());
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+    assertEquals("a wrong word deletes nothing", 2, Copies.in(a.getFilesDir()).size());
+
+    String hint = String.valueOf(typed.getHint());
+    typed.setText(hint.substring("Type ".length(), hint.length() - " to confirm".length()));
+    ShadowLooper.idleMainLooper();
+    go.performClick();
+    ShadowLooper.idleMainLooper();
+
+    assertTrue("the right words clear them", Copies.in(a.getFilesDir()).isEmpty());
+    assertNotNull("and the screen says so", text(a, "\nNo copies yet."));
+  }
+
+  @Test
+  public void aCopyThatCannotBeReadSaysSoAndChangesNothing() throws Exception {
+    seed(item("Reply to the landlord"));
+    File bad = new File(RuntimeEnvironment.getApplication().getFilesDir(),
+        Copies.PREFIX + "1000" + Copies.SUFFIX);
+    try (FileOutputStream out = new FileOutputStream(bad)) {
+      out.write("not json".getBytes(StandardCharsets.UTF_8));
+    }
+    MainActivity a = launch();
+
+    press(a, "Restore a copy the app kept (1)");
+    press(a, "Restore");
+
+    assertEquals("That copy cannot be read. Nothing changed.", ShadowToast.getTextOfLatestToast());
+    assertEquals("Reply to the landlord", Storage.load(a).get(0).title);
   }
 
   /** A directory holding a file at both names is the one state the atomic save cannot get past. */

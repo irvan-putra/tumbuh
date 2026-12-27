@@ -67,9 +67,9 @@ final class Storage {
         if (!tmp.renameTo(f)) throw new IOException("Could not save");
     }
 
-    /** Keeps a dated copy of the current data before an import replaces it. */
-    static void keepCopy(Context c, List<Item> items, String tag) throws IOException, JSONException {
-        File f = new File(c.getFilesDir(), "before-" + tag + "-" + System.currentTimeMillis() + ".json");
+    /** Keeps a dated copy of the current data before a restore replaces it. */
+    static void keepCopy(Context c, List<Item> items) throws IOException, JSONException {
+        File f = new File(c.getFilesDir(), Copies.PREFIX + System.currentTimeMillis() + Copies.SUFFIX);
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(Codec.encode(items, BuildInfo.VERSION).getBytes(StandardCharsets.UTF_8));
         }
