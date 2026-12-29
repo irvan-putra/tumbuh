@@ -27,6 +27,7 @@ public final class DemoData {
         out.add(make(9, Item.SPACE, "Sort the cable drawer", 2, "Fill one bag to give away", now - 2 * day));
         out.add(make(10, Item.INBOX, "Archive last month's receipts", 1, "Archive, do not sort", now - day));
         out.add(make(11, Item.PEOPLE, "Thank Dewi for the notes", 1, "Send one short message", now - day));
+        out.add(make(14, Item.COMMITMENTS, "Make time for the thing I keep saying I want to learn", 3, "Put one hour for it in this week's calendar", now - day));
         Item letgo = make(12, Item.COMMITMENTS, "Old language course", 4, "", now - 20 * day);
         letgo.status = Item.LETGO;
         letgo.updated = now - 12 * day;

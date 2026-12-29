@@ -36,7 +36,7 @@ public class DemoModeTest {
 
     assertEquals(
         "the profile a person has edited is not seeded over the second time demo is turned on",
-        14,
+        15,
         Storage.load(context, Storage.DEMO_NAME).size());
     assertTrue("demo is on either way", DemoMode.isOn(context));
   }

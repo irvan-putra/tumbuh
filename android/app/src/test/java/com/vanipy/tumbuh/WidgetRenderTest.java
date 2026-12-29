@@ -32,12 +32,12 @@ import org.robolectric.annotation.GraphicsMode;
 @Config(sdk = 34)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class WidgetRenderTest {
-    // The made-up profile: eleven open items (2 commitments, 4 inbox, 2 space, 3 people) and its
+    // The made-up profile: twelve open items (3 commitments, 4 inbox, 2 space, 3 people) and its
     // heaviest one, which is what the widget names first.
     private static final String START = "Reply to Rani about the workshop";
     private static final String STEP = "First step: Write two honest sentences";
-    private static final String COUNTS = "Commitments 2  \u00b7  Inbox 4  \u00b7  Space 2  \u00b7  People 3";
-    private static final int OPEN = 11;
+    private static final String COUNTS = "Commitments 3  \u00b7  Inbox 4  \u00b7  Space 2  \u00b7  People 3";
+    private static final int OPEN = 12;
 
     private int w;
     private int h;
@@ -179,7 +179,7 @@ public class WidgetRenderTest {
 
         assertEquals(START, text(v, R.id.widget_step_title).getText());
         List<Item> demo = Storage.load(c, Storage.DEMO_NAME);
-        assertEquals(13, demo.size());
+        assertEquals(14, demo.size());
         assertEquals(START, Triage.startHere(demo).title);
         c.getSharedPreferences("tumbuh_prefs", Context.MODE_PRIVATE).edit().clear().commit();
         new File(c.getFilesDir(), Storage.DEMO_NAME).delete();
