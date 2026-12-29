@@ -27,6 +27,7 @@ Historical downloads remain available in the source repository while the matchin
 
 - **Quick-shortcut pill for the Android app (idea).** While the app is running, a status-bar pill (an Android 16 Live Update, degrading to a normal notification below Android 16) as a quick shortcut back into it - handy for demos and follow-through nags - with a setting to turn it off. From the [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/) note. Nothing built. Tracked as issue #1.
 - **Notice an item carried too long, and offer the ask (idea).** An item that has stayed open and heavy for a set number of days, say 14 at weight 4 or 5, changes the widget's line from "start here" to the ask, with the draft the app already writes for "Ask for help". Tumbuh still reads nothing and sends nothing. From the [nine hopes](https://vanipy.com/kaji/nine-hopes/#ask-for-help-before-it-is-desperate) page. Nothing built. Tracked as issue #12.
+- **A plan, and the first message it needs (idea).** A plan holds a person, a day and a place, and the app drafts the first message from them to edit, copy or share as it does with the other drafts. It still sends nothing. From the [nine hopes](https://vanipy.com/kaji/nine-hopes/#make-the-plan-and-send-the-first-message) page. Nothing built. Tracked as issue #14.
 - **Commitments to self, and the journal they go in (idea).** One line and an optional day for something you promised yourself, with no weight and no area, and a journal screen that reads every self-commitment and its dated entries as a record rather than a score. From the [nine hopes](https://vanipy.com/kaji/nine-hopes/#stop-making-happiness-wait) page. Nothing built. Tracked as issue #13.
 
 ---
@@ -38,3 +39,4 @@ Built with AI assistance (Instinct and others). Not everything has been reviewed
 - [#7 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/tumbuh/issues/7)
 - [#12 Notice an item carried too long, and offer the ask](https://github.com/irvan-putra/tumbuh/issues/12)
 - [#13 Commitments to self: a journal that is not another list of debts](https://github.com/irvan-putra/tumbuh/issues/13)
+- [#14 Make the plan and send the first message: the draft, the person, the day](https://github.com/irvan-putra/tumbuh/issues/14)
