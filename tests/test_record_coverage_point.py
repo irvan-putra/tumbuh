@@ -270,3 +270,24 @@ def test_the_script_runs_as_a_script(
         runpy.run_path(str(SCRIPT), run_name="__main__")
     assert stop.value.code == 0
     assert "uploaded no point" in capsys.readouterr().out
+
+
+def test_prettier_being_unreachable_keeps_the_plain_form(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The guard around the formatter: the record is committed unformatted, not lost.
+
+    npx is not on every machine the recorder runs on, so the failure to start it is
+    a note in the log and the plain text is what gets committed.
+    """
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise OSError("npx not found")
+
+    monkeypatch.setattr(recorder.subprocess, "run", refuse)
+    text = '{"points": []}'
+
+    assert recorder.through_prettier(text) == text
+    err = capsys.readouterr().err
+    assert "prettier unavailable" in err
+    assert "npx not found" in err

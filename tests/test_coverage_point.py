@@ -326,3 +326,24 @@ def test_running_the_file_as_a_script_exits_clean(tmp_path, monkeypatch):
 
     assert exit_info.value.code == 0
     assert json.loads(history.read_text(encoding="utf-8"))["points"][0]["run_id"] == "4"
+
+
+def test_prettier_being_unreachable_keeps_the_plain_form(tmp_path, capsys, monkeypatch):
+    """The guard around the formatter: a point in the wrong shape beats no point.
+
+    npx is not on every machine the recorder runs on, and the record step must not
+    lose the run because the formatter could not be started.
+    """
+    history = tmp_path / "coverage-history.json"
+    history.write_text('{"points": []}', encoding="utf-8")
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("npx not found")
+
+    monkeypatch.setattr(cpt.subprocess, "run", refuse)
+    cpt.through_prettier(str(history))
+
+    assert history.read_text(encoding="utf-8") == '{"points": []}'
+    err = capsys.readouterr().err
+    assert "prettier unavailable" in err
+    assert "npx not found" in err
