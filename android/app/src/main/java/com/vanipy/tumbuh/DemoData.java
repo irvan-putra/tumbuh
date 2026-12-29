@@ -27,7 +27,14 @@ public final class DemoData {
         out.add(make(9, Item.SPACE, "Sort the cable drawer", 2, "Fill one bag to give away", now - 2 * day));
         out.add(make(10, Item.INBOX, "Archive last month's receipts", 1, "Archive, do not sort", now - day));
         out.add(make(11, Item.PEOPLE, "Thank Dewi for the notes", 1, "Send one short message", now - day));
-        out.add(make(14, Item.COMMITMENTS, "Make time for the thing I keep saying I want to learn", 3, "Put one hour for it in this week's calendar", now - day));
+        Item wish = make(14, Item.COMMITMENTS, "Make time for the thing I keep saying I want to learn", 3, "Put one hour for it in this week's calendar", now - day);
+        wish.note = "To make it come true, five steps:\n"
+                + "1. Say it in one sentence, with a date you could check.\n"
+                + "2. Name the one thing most likely to stop you.\n"
+                + "3. Put the first step in a time and a place: if it is Tuesday 20:00, then I sit down for 15 minutes.\n"
+                + "4. Plan the restart: if I miss a day, then the next day I do five minutes.\n"
+                + "5. Look at it once a week and decide: keep going, change it, or let it go.";
+        out.add(wish);
         Item letgo = make(12, Item.COMMITMENTS, "Old language course", 4, "", now - 20 * day);
         letgo.status = Item.LETGO;
         letgo.updated = now - 12 * day;
