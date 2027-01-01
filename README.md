@@ -38,7 +38,6 @@ Built with AI assistance (Instinct and others). Not everything has been reviewed
 - [#2 tumbuh: the Android badge rules go in the stylesheet all three pages already link](https://github.com/irvan-putra/tumbuh/issues/2)
 - [#3 Android checks: the app's own code under a 100% coverage gate](https://github.com/irvan-putra/tumbuh/issues/3)
 - [#4 Four app decisions from the Kaji review page](https://github.com/irvan-putra/tumbuh/issues/4)
-- [#7 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/tumbuh/issues/7)
 - [#10 A wish: something the person wants to do, kept apart from the loose ends they owe](https://github.com/irvan-putra/tumbuh/issues/10)
 - [#11 The tools coverage gate is red at 98: the two prettier guards have no test](https://github.com/irvan-putra/tumbuh/issues/11)
 - [#12 Notice an item carried too long, and offer the ask](https://github.com/irvan-putra/tumbuh/issues/12)
