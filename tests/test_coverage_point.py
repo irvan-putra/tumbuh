@@ -137,14 +137,38 @@ def test_load_fills_the_keys_an_older_file_may_lack(tmp_path):
 
 def test_append_adds_a_new_run_and_keeps_the_points_in_time_order():
     doc = {"points": [{"run_id": "2", "run_at": "2026-12-26T02:00:00Z"}]}
-    assert cpt.append(doc, {"run_id": "1", "run_at": "2026-12-26T01:00:00Z"}) is True
+    added, why = cpt.append(doc, {"run_id": "1", "run_at": "2026-12-26T01:00:00Z"})
+    assert added is True
+    assert why == ""
     assert [p["run_id"] for p in doc["points"]] == ["1", "2"]
 
 
 def test_append_refuses_a_run_that_is_already_recorded():
     doc = {"points": [{"run_id": "1", "run_at": "2026-12-26T01:00:00Z"}]}
-    assert cpt.append(doc, {"run_id": "1", "run_at": "2026-12-26T02:00:00Z"}) is False
+    added, why = cpt.append(doc, {"run_id": "1", "run_at": "2026-12-26T02:00:00Z"})
+    assert added is False
+    assert why == "this run is already recorded"
     assert len(doc["points"]) == 1
+
+
+def test_append_refuses_a_second_point_with_the_same_measurement():
+    first = {
+        "run_id": "1",
+        "run_at": "2026-12-26T01:00:00Z",
+        "commit": "a" * 40,
+        "tree": "b" * 40,
+        "statements": 100.0,
+        "branches": 100.0,
+        "functions": 100.0,
+        "lines": 100.0,
+    }
+    doc = {"points": [first]}
+    added, why = cpt.append(
+        doc, dict(first, run_id="2", run_at="2026-12-26T02:00:00Z")
+    )
+    assert added is False
+    assert why == "this commit, tree and these figures are already recorded"
+    assert [p["run_id"] for p in doc["points"]] == ["1"]
 
 
 def test_main_records_a_jacoco_point(tmp_path, capsys, monkeypatch):
@@ -205,7 +229,9 @@ def test_a_second_run_of_the_same_id_says_already_recorded(
 
     assert cpt.main(args) == 0
     assert cpt.main(args) == 0
-    assert "already recorded run 9" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "nothing to record run 9" in out
+    assert "this run is already recorded" in out
     assert len(json.loads(history.read_text(encoding="utf-8"))["points"]) == 1
 
 
