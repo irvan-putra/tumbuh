@@ -171,6 +171,84 @@ def test_append_refuses_a_second_point_with_the_same_measurement():
     assert [p["run_id"] for p in doc["points"]] == ["1"]
 
 
+def test_append_keeps_a_second_point_that_measured_a_different_tree():
+    first = {
+        "run_id": "1",
+        "run_at": "2026-12-26T01:00:00Z",
+        "commit": "a" * 40,
+        "tree": "b" * 40,
+        "statements": 100.0,
+        "branches": 100.0,
+        "functions": 100.0,
+        "lines": 100.0,
+    }
+    doc = {"points": [first]}
+    added, why = cpt.append(
+        doc, dict(first, run_id="2", run_at="2026-12-26T02:00:00Z", tree="c" * 40)
+    )
+    assert added is True
+    assert why == ""
+    assert [p["run_id"] for p in doc["points"]] == ["1", "2"]
+
+
+def test_a_point_carries_the_commit_it_was_given(tmp_path, monkeypatch):
+    monkeypatch.setattr(cpt, "head_tree", lambda: None)
+    report = tmp_path / "jacoco.xml"
+    report.write_text(JACOCO, encoding="utf-8")
+    history = tmp_path / "coverage-history.json"
+
+    assert (
+        cpt.main(
+            [
+                "--jacoco",
+                str(report),
+                "--history",
+                str(history),
+                "--run-id",
+                "6",
+                "--commit",
+                "d" * 40,
+            ]
+        )
+        == 0
+    )
+    point = json.loads(history.read_text(encoding="utf-8"))["points"][0]
+    assert point["commit"] == "d" * 40
+    assert "tree" not in point
+
+
+def test_head_tree_reads_the_commit_tree(monkeypatch):
+    class Done:
+        stdout = "0123456789abcdef0123456789abcdef01234567\n"
+
+    monkeypatch.setattr(cpt.subprocess, "run", lambda *a, **k: Done())
+    assert cpt.head_tree() == "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_head_tree_is_none_when_git_cannot_run(monkeypatch):
+    def refuse(*a, **k):
+        raise OSError("git is not installed")
+
+    monkeypatch.setattr(cpt.subprocess, "run", refuse)
+    assert cpt.head_tree() is None
+
+
+def test_a_point_without_a_commit_or_a_tree_omits_both(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+    monkeypatch.setattr(cpt, "head_tree", lambda: None)
+    report = tmp_path / "jacoco.xml"
+    report.write_text(JACOCO, encoding="utf-8")
+    history = tmp_path / "coverage-history.json"
+
+    assert (
+        cpt.main(["--jacoco", str(report), "--history", str(history), "--run-id", "5"])
+        == 0
+    )
+    point = json.loads(history.read_text(encoding="utf-8"))["points"][0]
+    assert "commit" not in point
+    assert "tree" not in point
+
+
 def test_main_records_a_jacoco_point(tmp_path, capsys, monkeypatch):
     monkeypatch.delenv("GITHUB_RUN_ATTEMPT", raising=False)
     report = tmp_path / "jacoco.xml"
