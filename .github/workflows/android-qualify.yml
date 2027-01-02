@@ -110,6 +110,7 @@ jobs:
         # every repository writes the same point: a scope, a source hash, the figures and the counts
         # the page reads. A fetch that fails fails this step rather than skipping the record.
         if: always()
+        working-directory: ${{ github.workspace }}
         run: sh ci/fetch-recorder.sh
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
