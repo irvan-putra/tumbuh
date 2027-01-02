@@ -37,6 +37,7 @@ jobs:
           key: robolectric-${{ runner.os }}-${{ hashFiles('android/app/build.gradle.kts', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/gradle.properties') }}
       - run: chmod +x ./gradlew
       - name: Unit tests
+        id: tests
         run: ./gradlew --no-daemon testDebugUnitTest
       # Android's own lint over the app and its resources, and the Java conventions a compiler does
       # not enforce. Both fail the job: neither keeps a baseline, and the only named acceptance is
@@ -134,7 +135,10 @@ jobs:
         # the run id, so a re-run cannot duplicate it. always(): a repository below its gate is
         # the one whose history matters most. Not on pull_request: a PR head is a merge commit
         # in a detached checkout, so there is nothing to push to.
-        if: always() && github.event_name != 'pull_request'
+        # The tests passing is a condition of recording (patuh#76): a run whose unit tests failed
+        # measures what the failure left behind, and a point from it is a figure the ratchet then
+        # holds this repository to. The gate and the floor still run whatever happened.
+        if: always() && github.event_name != 'pull_request' && steps.tests.outcome == 'success'
         # The job runs its gradle steps inside android/; this step works from the repository root.
         working-directory: ${{ github.workspace }}
         run: |
