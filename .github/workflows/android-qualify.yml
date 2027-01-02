@@ -141,14 +141,16 @@ jobs:
           retention-days: 7
 
   tools:
-    # The repository's Python: the appender that turns a coverage report into this
-    # repository's history point, and the recorder that writes it through the API.
-    # Nothing exercised either one, so a wrong number in them would be recorded and
-    # never contradicted - the Android side is already at 100 on all four measures,
-    # and these two files were the only measured thing left out.
+    # The pin, verified. The recorder that computes a point and the appender that writes
+    # it are patuh's, fetched at RATCHET_REF and never carried here, so this repository
+    # cannot hold them at 100 and should not pretend to: patuh measures both, with their
+    # tests, at 100 statements and 100 branches. What is left for this job is the pin -
+    # that the fetch delivers both files and that both run - and the sha print the fetch
+    # makes is the record of which commit did.
     #
-    # No exclusion and no ignore list, the same gate the app has: statements and
-    # branches at 100, failing the job when they are not.
+    # 2026-01-02: this job tested a copy of the appender. The copy was deleted when the
+    # file became patuh's, and the job went red on the import; the test moved to patuh
+    # with the code it tests.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -156,9 +158,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install the Python test tools
-        run: python3 -m pip install --quiet -r requirements-dev.txt
-      - name: Tests under coverage, and the gate
+      - name: Fetch the pinned recorder and appender, and prove both run
         run: |
-          python3 -m coverage run -m pytest -q tests
-          python3 -m coverage report --show-missing --fail-under=100
+          sh ci/fetch-recorder.sh
+          python3 "$RUNNER_TEMP/coverage_point.py" --help > /dev/null
+          python3 "$RUNNER_TEMP/record_coverage_point.py" --help > /dev/null
